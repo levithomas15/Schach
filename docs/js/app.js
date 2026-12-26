@@ -44,19 +44,27 @@ function route() {
   cleanup = view(root, ...args);
 }
 const link = document.getElementById('account');
-// Drei schnelle Klicks in die linke untere Ecke öffnen das Admin-Menü.
+// Drei schnelle Klicks in die rechte obere Ecke öffnen das Admin-Menü.
 // Am Handy liegt dort das Menü, deshalb zählt auch der Bereich direkt darüber.
+const inCorner = (e) => e.clientX > document.documentElement.clientWidth - 80 && e.clientY < 80;
 let taps = [];
+let leaving;
 addEventListener('pointerdown', (e) => {
   if (STATIC) return;
-  const bar = document.querySelector('.site nav').getBoundingClientRect();
-  const floor = bar.top > innerHeight / 2 ? bar.top : innerHeight;
-  taps = e.clientX < 80 && e.clientY > floor - 80 ? [...taps, e.timeStamp].filter((t) => e.timeStamp - t < 1500) : [];
+  taps = inCorner(e) ? [...taps, e.timeStamp].filter((t) => e.timeStamp - t < 1500) : [];
   if (taps.length < 3 || document.querySelector('dialog[open]')) return;
   taps = [];
+  clearTimeout(leaving);
   // Erst nach dem Klick öffnen, damit er nicht im Menü landet.
   setTimeout(openAdmin, 250);
 }, true);
+// In der Ecke liegt der Konto-Link. Er wartet kurz, damit drei Klicks nicht aus der Partie führen.
+link.addEventListener('click', (e) => {
+  if (STATIC || !e.detail || !inCorner(e) || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  clearTimeout(leaving);
+  if (taps.length) leaving = setTimeout(() => { location.hash = link.hash; }, 450);
+});
 const sound = document.getElementById('sound');
 const showSound = () => { sound.classList.toggle('mute', !soundOn()); sound.setAttribute('aria-label', soundOn() ? 'Ton ausschalten' : 'Ton einschalten'); };
 sound.addEventListener('click', () => { setSound(!soundOn()); showSound(); });

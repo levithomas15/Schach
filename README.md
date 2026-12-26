@@ -21,7 +21,7 @@ npm test
 - **Lernen:** 27 Lektionen am Brett, 7 Eröffnungsfallen, 12 Eröffnungen zum Ansehen und Nachspielen, Koordinatentraining, Taktik-Sprint.
 - **Taktik:** 1396 Aufgaben passend zur eigenen Wertung. Nach einem Fehler zeigt die Engine die Widerlegung. Verpatztes kommt nach 1, 3, 7 und 21 Tagen wieder.
 - **Level und Designs:** Punkte für Partien, Lektionen und Taktik schalten 7 Figurensätze und 7 Bretter frei (`public/js/designs.js`).
-- **Admin-Menü:** drei schnelle Klicks in die linke untere Ecke (am Handy direkt über dem Menü), dann der Code. Ein Konto ist nötig. Beste Züge, Autopilot, Uhr, Rücknahme, Ergebnis, laufende Partien, Punkte vergeben, Ansagen. Partien mit Eingriff zählen nicht; beide sehen das am Ende.
+- **Admin-Menü:** drei schnelle Klicks in die rechte obere Ecke, dann der Code. Ein Konto ist nötig. Beste Züge, Autopilot, Uhr, Rücknahme, Ergebnis, laufende Partien, Punkte vergeben, Ansagen. Partien mit Eingriff zählen nicht; beide sehen das am Ende.
 - **Analyse:** Engine-Varianten, Bewertung ganzer Partien, PGN und FEN.
 
 ## Veröffentlichen
