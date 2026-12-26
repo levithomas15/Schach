@@ -1,4 +1,5 @@
 import { CHAPTERS, LESSONS } from './lessons.js';
+import { BOTS } from './bots.js';
 import { TRAPS, OPENINGS } from './openings.js';
 
 const has = (list, ids) => ids.filter((x) => (list || []).includes(x)).length;
@@ -15,6 +16,8 @@ const LIST = [
   ['br', 'Sprinter', '15 im Taktik-Sprint', (p) => p.sprint || 0, 15],
   ['wr', 'Adlerauge', '15 Koordinaten in 30 Sekunden', (p) => p.coords || 0, 15],
   ['bk', 'Dranbleiber', 'Sieben Tage in Folge geübt', (p) => p.days?.best || 0, 7],
+  ['wp', 'Aufsteiger', '25 Computergegner besiegt', (p) => (p.bots || []).length, 25],
+  ['wk', 'Beast Mode', 'Mr Beast gefunden und besiegt', (p) => has((p.bots || []).map(String), [String(BOTS.find((b) => b.name === 'Mr Beast').id)]), 1],
   ['wq', 'Erster Sieg', 'Eine Online-Partie gewonnen', (p, s) => s?.won || 0, 1],
   ['bq', 'Siegertyp', 'Zehn Online-Partien gewonnen', (p, s) => s?.won || 0, 10],
 ];

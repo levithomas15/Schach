@@ -1,11 +1,11 @@
 // Lernfortschritt, der mit dem Konto wandert, und wie zwei Stände zusammengeführt werden.
-export const KEYS = ['lessons', 'openings', 'puzzles', 'review', 'sprint', 'coords', 'today', 'design', 'days'];
+export const KEYS = ['lessons', 'openings', 'puzzles', 'review', 'sprint', 'coords', 'today', 'design', 'days', 'bots'];
 
 const union = (a = [], b = []) => [...new Set([...a, ...b])];
 
 /** Verliert nichts: Mengen vereinigen, Rekorde maximieren, bei der Wertung gewinnt der längere Verlauf. */
 export function merge(a, b) {
-  const out = { lessons: union(a.lessons, b.lessons), openings: union(a.openings, b.openings) };
+  const out = { lessons: union(a.lessons, b.lessons), openings: union(a.openings, b.openings), bots: union(a.bots, b.bots) };
   for (const k of ['sprint', 'coords']) out[k] = Math.max(a[k] || 0, b[k] || 0);
   const [pa, pb] = [a.puzzles, b.puzzles];
   if (pa || pb) {
@@ -30,7 +30,7 @@ const count = (a, max) => (Array.isArray(a) ? Math.min(new Set(a).size, max) : 0
 /** Erfahrung aus dem Lernfortschritt. Gedeckelt, weil der Browser diese Daten liefert. */
 export function progressXp(p) {
   const solved = Number.isFinite(p?.puzzles?.solved) ? Math.max(0, Math.min(p.puzzles.solved, 20000)) : 0;
-  return count(p?.lessons, 60) * 30 + count(p?.openings, 40) * 20 + Math.floor(solved) * 5;
+  return count(p?.lessons, 60) * 30 + count(p?.openings, 40) * 20 + count(p?.bots, 190) * 20 + Math.floor(solved) * 5;
 }
 /** Level n beginnt bei 50 * n * (n - 1) Punkten: 0, 100, 300, 600, 1000 ... */
 export function levelOf(xp) {

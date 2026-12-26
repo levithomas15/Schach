@@ -63,14 +63,3 @@ class Engine {
   }
 }
 export const engine = new Engine();
-
-export const LEVELS = [
-  { name: 'Ganz neu', about: 'Macht viele Fehler', random: 0.6, skill: 0, depth: 1 },
-  { name: 'Anfänger', about: 'Übersieht einiges', random: 0.35, skill: 0, depth: 1 },
-  { name: 'Hobby', about: 'Patzt ab und zu', random: 0.15, skill: 0, depth: 2 },
-  { name: 'Geübt', about: 'Sieht einfache Taktik', random: 0.04, skill: 1, depth: 3 },
-  { name: 'Verein', about: 'Bestraft Fehler', random: 0, skill: 5, depth: 5 },
-  { name: 'Stark', about: 'Rechnet solide', random: 0, skill: 10, depth: 8 },
-  { name: 'Meister', about: 'Kaum Schwächen', random: 0, skill: 16, depth: 12 },
-  { name: 'Maximum', about: 'Stockfish mit einer Sekunde pro Zug', random: 0, skill: 20, movetime: 1000 },
-];

@@ -65,3 +65,20 @@ test('Taktikaufgaben sind regelkonform', () => {
     for (const u of m) c.move(mv(u));
   }
 });
+test('190 Computergegner von 100 bis 2000, genau ein Mr Beast', async () => {
+  const { BOTS, GROUPS, strength, choose } = await import('../public/js/bots.js');
+  assert.equal(BOTS.length, 190);
+  assert.deepEqual([BOTS[0].elo, BOTS[189].elo], [100, 2000]);
+  assert.equal(new Set(BOTS.map((b) => b.name)).size, 190);
+  assert.equal(BOTS.filter((b) => /beast/i.test(b.name)).length, 1);
+  assert.ok(BOTS.some((b) => b.name === 'Mr Beast'));
+  assert.equal(GROUPS.reduce((n, [, a, z]) => n + BOTS.filter((b) => b.elo >= a && b.elo <= z).length, 0), 190);
+  for (let i = 1; i < 190; i++) {
+    assert.ok(BOTS[i].elo > BOTS[i - 1].elo);
+    assert.ok(strength(BOTS[i].elo).noise < strength(BOTS[i - 1].elo).noise);
+  }
+  const lines = [{ cp: 30, pv: ['a'] }, { cp: -400, pv: ['b'] }];
+  const good = (elo) => Array.from({ length: 2000 }, () => choose(lines, strength(elo).noise)).filter((m) => m === 'a').length;
+  assert.ok(good(2000) > 1950 && good(100) < 1500);
+  assert.equal(choose([{ mate: 1, pv: ['m'] }, { cp: 900, pv: ['x'] }], 1), 'm');
+});

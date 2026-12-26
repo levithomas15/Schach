@@ -303,3 +303,12 @@ form{display:flex;flex-direction:column;gap:10px}form button{align-self:flex-sta
 @keyframes fall{to{transform:translateY(110vh) rotate(var(--r))}}
 @media(max-height:500px) and (min-aspect-ratio:5/4){.player .taken{width:100%;flex-wrap:wrap}.bubble{left:0;white-space:normal;padding:6px 10px}}
 @media(max-aspect-ratio:1/1){.panel>.says{order:4}}
+
+/* Computergegner */
+.bots>button{flex-direction:row;align-items:center;gap:12px;padding:10px 14px}
+.bots .who{flex:1}.bots .who b{display:block;font-size:18px;line-height:1.2}
+.face{display:block;width:48px;height:48px;border-radius:6px;flex:none}.face .piece{width:100%;height:100%}
+.player .face{width:34px;height:34px}.player .face .piece{background:none}
+.startbar{margin-bottom:18px}.filter{margin-bottom:18px}.filter input{flex:1 1 200px;width:auto}
+.seg.scroll{overflow-x:auto;max-width:100%}.seg.scroll button{flex:none}.seg small{font-weight:400;margin-left:6px;font-size:14px}
+.bots .who b{color:var(--ink)}.bots [aria-pressed=true] .who b{color:#fff}

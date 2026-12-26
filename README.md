@@ -14,7 +14,7 @@ npm test
 
 - **Online:** Gegnersuche, Einladungslink, sieben Bedenkzeiten, Remisangebot, Aufgabe, Revanche, Zuschauen, automatische Neuverbindung. Züge und Uhr prüft allein der Server.
 - **Konto:** Name und Passwort, keine E-Mail. Lernfortschritt und Online-Partien sind auf jedem Gerät da. Vergessenes Passwort per Wiederherstellungscode, Konto selbst löschbar.
-- **Computer:** acht Stufen, Tipps, Zurücknehmen, Spielstand bleibt erhalten.
+- **Computer:** 190 Gegner von 100 bis 2000 Elo (`public/js/bots.js`), Tipps, Zurücknehmen, Spielstand bleibt erhalten. Die Elo-Werte sind Näherungen, gemessen mit `scripts/check-bots.mjs`.
 - **Wertung:** Elo ab 1200 für Partien zwischen Konten, mit Rangliste. Reaktionen aus festen Sprüchen, Vorauszüge, Töne, geschlagene Figuren.
 - **App:** auf dem Startbildschirm installierbar (HTTPS nötig). Computer, Lektionen und Taktik gehen auch ohne Internet.
 - **Erfolge** und Tagesserie auf der Kontoseite und im Lernbereich.

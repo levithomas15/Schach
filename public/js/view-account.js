@@ -61,7 +61,7 @@ export default function konto(root, mode) {
     const l = account.level;
     return h('a', { class: 'levelcard', href: '#/design' }, h('b', { class: 'lvl big' }, String(l.level)), h('div', {}, h('b', {}, `Level ${l.level}`),
       h('span', { class: 'meter' }, h('i', { style: `width:${Math.min(100, (l.into / l.need) * 100)}%` })),
-      h('span', { class: 'sub' }, `${l.into} von ${l.need} Punkten bis zum nächsten Level. Sieg 50, Remis 25, Niederlage 15, Lektion 30, Eröffnung 20, Taktikaufgabe 5.`)), h('span', { class: 'btn main' }, 'Figuren und Bretter'));
+      h('span', { class: 'sub' }, `${l.into} von ${l.need} Punkten bis zum nächsten Level. Sieg 50, Remis 25, Niederlage 15, Lektion 30, Eröffnung 20, Taktikaufgabe 5, neuer Computergegner 20.`)), h('span', { class: 'btn main' }, 'Figuren und Bretter'));
   }
 
   function profile() {

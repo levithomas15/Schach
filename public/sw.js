@@ -1,7 +1,7 @@
 // Immer zuerst das Netz, damit niemand alte Dateien sieht. Der Vorrat dient nur ohne Verbindung.
 const CACHE = 'schach';
 const FILES = ['/', '/style.css', '/manifest.webmanifest', '/data/puzzles.json', '/img/icon.svg', '/img/icon-192.png', '/img/pieces.svg',
-  ...['account', 'achievements', 'admin', 'app', 'board', 'designs', 'engine', 'lessons', 'net', 'openings', 'progress', 'sound', 'table', 'util',
+  ...['account', 'achievements', 'admin', 'app', 'board', 'bots', 'designs', 'engine', 'lessons', 'net', 'openings', 'progress', 'sound', 'table', 'util',
     'view-account', 'view-analysis', 'view-computer', 'view-design', 'view-drills', 'view-home', 'view-learn', 'view-online', 'view-puzzles', 'view-top'].map((f) => `/js/${f}.js`),
   '/vendor/chess.js', '/vendor/jost.woff2', '/vendor/stockfish-19-lite-single.js', '/vendor/stockfish-19-lite-single.wasm'];
 
