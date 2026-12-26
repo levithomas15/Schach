@@ -1,6 +1,6 @@
 import { Chess } from '/vendor/chess.js';
 import { account } from './account.js';
-import { h, piece, analyse, parseUci } from './util.js';
+import { h, piece, analyse, parseUci, swap } from './util.js';
 
 const field = (id, label, props = {}) => [h('label', { for: id }, label), h('input', { id, name: id, required: true, ...props })];
 const PW = { type: 'password', minlength: 8, maxlength: 200, autocomplete: 'new-password' };
@@ -27,10 +27,10 @@ export default function konto(root, mode) {
       try { await navigator.clipboard.writeText(code); copy.textContent = 'Kopiert'; } catch { copy.textContent = 'Bitte abschreiben'; }
     } }, 'Kopieren');
     const head = h('h1', { tabindex: '-1' }, 'Sichere deinen Code');
-    root.replaceChildren(h('section', { class: 'band narrow' }, head,
+    swap(root, h('section', { class: 'band narrow' }, head,
       h('p', { class: 'lead' }, 'Falls du dein Passwort vergisst, kommst du nur mit diesem Wiederherstellungscode wieder in dein Konto. Er wird nur jetzt angezeigt.'),
       h('div', { class: 'card' }, h('output', { class: 'code' }, code), h('div', { class: 'row' }, copy, h('button', { class: 'main', onclick: () => profile() }, 'Ich habe ihn gesichert')))));
-    head.focus();
+    head.focus({ preventScroll: true });
   }
 
   function enter(which) {
@@ -51,7 +51,7 @@ export default function konto(root, mode) {
           async (v) => { const r = await account.reset(v.username, v.code, v.password); if (alive) showCode(r.code); }),
         h('p', { class: 'note' }, 'Danach bekommst du einen neuen Code, und alle Geräte werden abgemeldet.')],
     }[which]();
-    root.replaceChildren(h('section', { class: 'band narrow' }, h('h1', {}, which === 'reset' ? 'Passwort vergessen' : 'Dein Konto'),
+    swap(root, h('section', { class: 'band narrow' }, h('h1', {}, which === 'reset' ? 'Passwort vergessen' : 'Dein Konto'),
       h('p', { class: 'lead' }, 'Mit Konto sind dein Lernfortschritt und deine Online-Partien auf jedem Gerät da.'),
       h('div', { class: 'card' }, tabs, ...body)));
   }
@@ -65,7 +65,7 @@ export default function konto(root, mode) {
       out.disabled = true;
       try { await account.logout(); if (alive) enter('login'); } catch (e) { saved.textContent = e.message; out.disabled = false; }
     } }, 'Abmelden');
-    root.replaceChildren(
+    swap(root,
       h('section', { class: 'band' }, h('div', { class: 'profile' }, h('h1', {}, account.user.name), out), saved, numbers, h('h2', { class: 'gap' }, 'Letzte Online-Partien'), games),
       h('section', { class: 'band chapters' }, h('div', { class: 'two' },
         h('div', { class: 'settings' }, h('h2', {}, 'Passwort ändern'), form('Passwort ändern', [

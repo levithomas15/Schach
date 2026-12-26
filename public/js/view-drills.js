@@ -11,7 +11,7 @@ function layout(root, title, about, opts) {
   const actions = h('div', { class: 'actions' });
   const numbers = h('dl', { class: 'figures' });
   root.append(h('section', { class: 'table band' }, h('div', { class: 'boardcol' }, board.root),
-    h('aside', { class: 'panel' }, h('a', { href: '#/lernen', class: 'back' }, 'Lernen'), h('h1', {}, title), status, actions, numbers, h('p', { class: 'explain' }, about))));
+    h('aside', { class: 'panel' }, h('a', { href: '#/lernen', class: 'back' }, 'Lernen'), h('h1', {}, title), status, actions, numbers, h('p', { class: 'explain after' }, about))));
   return {
     board, actions,
     say: (a, b = '') => status.replaceChildren(h('b', {}, a), h('p', {}, b)),
@@ -145,7 +145,7 @@ export function coords(root) {
   }
   const ready = (t) => ui.actions.replaceChildren(ui.button(t, start), ui.button('Brett drehen', () => ui.board.set({ flip: !ui.board.state.flip }), 'second'));
   ready('Los');
-  ui.say('Bereit?', 'Das gesuchte Feld erscheint über dem Brett.');
+  ui.say('Bereit?', 'Das gesuchte Feld erscheint groß am Brett.');
   figures();
   return () => { clearInterval(timer); clearTimeout(flash); };
 }

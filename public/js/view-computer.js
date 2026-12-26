@@ -1,7 +1,7 @@
 import { engine, LEVELS } from './engine.js';
 import { account } from './account.js';
 import { GameTable } from './table.js';
-import { h, piece, store, analyse, san, parseUci } from './util.js';
+import { h, piece, store, analyse, san, parseUci, swap } from './util.js';
 
 export default function computer(root) {
   const saved = store.get('computer', null);
@@ -23,7 +23,7 @@ export default function computer(root) {
       for (const b of colors.children) b.setAttribute('aria-pressed', b.dataset.c === color);
     };
     draw();
-    root.replaceChildren(h('section', { class: 'band' }, h('h1', {}, 'Gegen den Computer'),
+    swap(root, h('section', { class: 'band' }, h('h1', {}, 'Gegen den Computer'),
       h('p', { class: 'lead' }, 'Ohne Uhr, mit Tipps und Zurücknehmen. Wähle eine Stärke, bei der du etwa jede zweite Partie gewinnst.'),
       levels, h('div', { class: 'row' }, colors, h('button', { class: 'main', onclick: () => {
         play({ level, you: color === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : color, moves: [], over: null });
@@ -42,7 +42,7 @@ export default function computer(root) {
     table.top.append(piece(`${g.you === 'w' ? 'b' : 'w'}k`), h('b', {}, `Computer, Stufe ${g.level + 1}`), h('span', { class: 'sub' }, LEVELS[g.level].name));
     table.bottom.append(piece(`${g.you}k`), h('b', {}, account.user?.name || store.get('name', '') || 'Du'));
     table.panel.append(status, table.list, table.nav, actions);
-    root.replaceChildren(table.root);
+    swap(root, table.root);
 
     const yourTurn = () => table.chess.turn() === g.you;
 

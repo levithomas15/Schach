@@ -1,7 +1,7 @@
 import { net } from './net.js';
 import { account } from './account.js';
 import { GameTable } from './table.js';
-import { h, piece, clock, store, analyse } from './util.js';
+import { h, piece, clock, store, analyse, swap } from './util.js';
 
 const TCS = [['1+0', 'Bullet'], ['3+2', 'Blitz'], ['5+0', 'Blitz'], ['5+3', 'Blitz'], ['10+0', 'Schnell'], ['15+10', 'Schnell'], ['30+0', 'Klassisch']];
 const REASONS = {
@@ -72,7 +72,7 @@ export function game(root, id) {
   const actions = h('div', { class: 'actions' });
   table.panel.append(status, table.list, table.nav, actions);
 
-  const waiting = (text, ...more) => root.replaceChildren(h('section', { class: 'band narrow' }, h('h1', {}, text), ...more));
+  const waiting = (text, ...more) => swap(root, h('section', { class: 'band narrow' }, h('h1', {}, text), ...more));
   const open = () => net.send({ t: 'open', id });
 
   function bar(el, c) {
@@ -108,7 +108,7 @@ export function game(root, id) {
       waiting('Warte auf dein Gegenüber', h('p', { class: 'lead' }, `Schicke diesen Link weiter. Die Partie (${g.tc}) beginnt, sobald ihn jemand öffnet.`), h('div', { class: 'row' }, field, copy));
       return;
     }
-    if (!root.contains(table.root)) root.replaceChildren(table.root);
+    if (!root.contains(table.root)) swap(root, table.root);
     const me = g.you || 'w';
     table.board.set({ flip: me === 'b' });
     bar(table.top, me === 'w' ? 'b' : 'w');

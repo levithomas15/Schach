@@ -50,6 +50,8 @@ export function token() {
   }
   return t;
 }
+/** Wechselt den Inhalt einer Ansicht und beginnt wieder oben, sonst bliebe das Handy mitten im Neuen stehen. */
+export const swap = (root, ...kids) => { root.replaceChildren(...kids); scrollTo(0, 0); };
 /** Reicht eine Partie an die Analyse weiter. */
 export function analyse(pgn, flip) {
   store.set('analysis', { pgn, flip });
