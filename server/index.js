@@ -53,10 +53,10 @@ async function serve(req, res) {
   createReadStream(file).on('error', () => res.destroy()).pipe(res);
 }
 
-export function start(port = process.env.PORT ?? 3000, { db, limits } = {}) {
+export function start(port = process.env.PORT ?? 3000, { db, limits, adminCode = process.env.ADMIN_CODE || '654321' } = {}) {
   const accounts = new Accounts(db ?? join(process.env.DATA_DIR || join(ROOT, 'data'), 'schach.db'));
-  const api = createApi(accounts, { trustProxy: process.env.TRUST_PROXY === '1', limits });
-  const lobby = new Lobby({ onFinish: (g) => accounts.saveGame(g) });
+  const api = createApi(accounts, { trustProxy: process.env.TRUST_PROXY === '1', limits, adminCode });
+  const lobby = new Lobby({ onFinish: (g) => accounts.saveGame(g), isAdmin: (id) => accounts.isAdmin(id), levelOf: (id) => accounts.level(id) });
   const server = createServer((req, res) => {
     if (req.url.startsWith('/api/')) { api.handle(req, res, HEADERS); return; }
     serve(req, res).catch(() => res.destroy());
@@ -87,11 +87,12 @@ export function start(port = process.env.PORT ?? 3000, { db, limits } = {}) {
   server.on('close', () => { timers.forEach(clearInterval); accounts.close(); });
   return new Promise((ok, fail) => {
     server.on('error', fail);
-    server.listen(port, () => ok({ server, wss, lobby, accounts, port: server.address().port }));
+    server.listen(port, () => ok({ server, wss, lobby, accounts, adminCode, port: server.address().port }));
   });
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { port } = await start();
   console.log(`Schach läuft auf http://localhost:${port}`);
+  if (!process.env.ADMIN_CODE) console.log('Hinweis: Es gilt der Standard-Admin-Code. Setze ADMIN_CODE, bevor die Seite öffentlich wird.');
 }

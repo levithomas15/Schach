@@ -8,12 +8,10 @@ const MAX_GAMES = 5000;
 
 const cleanName = (n) => String(n ?? '').replace(/[\p{C}]/gu, '').trim().slice(0, 20) || 'Gast';
 
-const playerOf = ({ token, name, user }) => ({ token, name, user: user?.id ?? null });
-
 /** Verwaltet Verbindungen, Gegnersuche und laufende Partien (im Arbeitsspeicher). */
 export class Lobby {
-  constructor({ onFinish = () => {} } = {}) {
-    this.onFinish = onFinish;
+  constructor({ onFinish = () => {}, isAdmin = () => false, levelOf = () => null } = {}) {
+    Object.assign(this, { onFinish, isAdmin, levelOf });
     this.clients = new Set();
     this.games = new Map();
     this.seeks = new Map(); // tc -> client
@@ -25,6 +23,8 @@ export class Lobby {
     this.clients.add(client);
     return client;
   }
+
+  playerOf({ token, name, user }) { return { token, name, user: user?.id ?? null, level: user ? this.levelOf(user.id) : null }; }
 
   disconnect(client) {
     this.clients.delete(client);
@@ -67,6 +67,7 @@ export class Lobby {
       case 'create': return this.create(client, msg);
       case 'open': return this.open(client, String(msg.id));
       case 'leave': return this.leave(client);
+      case 'admin': return this.admin(client, msg);
     }
     if (!color || msg.id !== game.id) return;
     let changed = false;
@@ -108,7 +109,7 @@ export class Lobby {
     const rival = this.seeks.get(tc);
     if (rival && rival.token !== client.token) {
       this.seeks.delete(tc);
-      const pair = [client, rival].map(playerOf);
+      const pair = [client, rival].map((c) => this.playerOf(c));
       if (randomInt(2)) pair.reverse();
       const game = this.addGame({ tc, white: pair[0], black: pair[1] });
       for (const c of [client, rival]) c.send({ t: 'matched', id: game.id });
@@ -126,7 +127,7 @@ export class Lobby {
     if (!this.validTc(client, tc) || this.full(client)) return;
     // Pro Person nur eine offene Einladung.
     for (const [id, g] of this.games) if (g.status === 'waiting' && g.colorOf(client.token)) this.games.delete(id);
-    const me = playerOf(client);
+    const me = this.playerOf(client);
     const white = color === 'w' || (color !== 'b' && randomInt(2) === 0);
     const game = this.addGame({ tc, [white ? 'white' : 'black']: me });
     client.send({ t: 'created', id: game.id });
@@ -137,7 +138,7 @@ export class Lobby {
     if (!game) return client.send({ t: 'error', code: 'missing', id });
     if (client.watching !== id) this.leave(client);
     client.watching = id;
-    game.join(playerOf(client));
+    game.join(this.playerOf(client));
     const color = game.colorOf(client.token);
     if (color) game.setConnected(color, true);
     this.publish(game);
@@ -155,6 +156,24 @@ export class Lobby {
     }
   }
 
+  /** Eingriffe. Das Recht wird bei jeder Nachricht neu in der Datenbank geprüft. */
+  admin(client, msg) {
+    if (!client.user || !this.isAdmin(client.user.id)) return;
+    if (msg.do === 'list') {
+      const games = [...this.games.values()].filter((g) => g.status === 'playing').slice(0, 100)
+        .map((g) => ({ id: g.id, tc: g.tc, w: g.players.w.name, b: g.players.b.name, moves: g.moves.length }));
+      client.send({ t: 'adminGames', games });
+      return;
+    }
+    if (msg.do === 'notice') {
+      const text = String(msg.text ?? '').replace(/[\p{C}]/gu, '').trim().slice(0, 200);
+      if (text) for (const c of this.clients) if (c.token) c.send({ t: 'notice', text });
+      return;
+    }
+    const game = this.games.get(String(msg.id));
+    if (game?.adminAct(msg)) this.publish(game);
+  }
+
   rematch(game, client) {
     if (game.status !== 'over' || game.next) return false;
     game.rematch.add(client.token);
@@ -169,7 +188,13 @@ export class Lobby {
     if (game.status === 'over' && !game.saved) {
       game.saved = true;
       if (game.reason !== 'aborted') {
-        try { this.onFinish(game); } catch (e) { console.error('Partie nicht gespeichert', e); }
+        try {
+          const gained = this.onFinish(game) || {};
+          for (const c of this.clients) {
+            const xp = c.watching === game.id && gained[game.colorOf(c.token)];
+            if (xp) c.send({ t: 'xp', xp });
+          }
+        } catch (e) { console.error('Partie nicht gespeichert', e); }
       }
     }
     for (const c of this.clients) if (c.watching === game.id) c.send({ t: 'game', game: game.view(c.token) });

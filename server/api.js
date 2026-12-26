@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { Refused, SESSION_MS } from './accounts.js';
 
 const COOKIE = 'schach_sid';
@@ -42,7 +43,7 @@ async function readJson(req) {
   return body;
 }
 
-export function createApi(accounts, { trustProxy = false, limits = LIMITS } = {}) {
+export function createApi(accounts, { trustProxy = false, limits = LIMITS, adminCode = '' } = {}) {
   const limiter = new Limiter();
   const ipOf = (req) => (trustProxy && req.headers['x-forwarded-for']?.split(',').at(-1).trim()) || req.socket.remoteAddress;
   const cookie = (req, token) => {
@@ -50,7 +51,7 @@ export function createApi(accounts, { trustProxy = false, limits = LIMITS } = {}
     return `${COOKIE}=${token || ''}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token ? SESSION_MS / 1000 : 0}${secure ? '; Secure' : ''}`;
   };
   const nameOf = (b) => String(b.name ?? '').trim().toLowerCase().slice(0, 40);
-  const state = (user) => ({ user, ...(user && accounts.progress(user)) });
+  const state = (user) => ({ user: user && accounts.profile(user), ...(user && accounts.progress(user)) });
   /** Bremst das Raten je Adresse und je Name von dieser Adresse. */
   const guard = (req, b) => {
     const ip = ipOf(req);
@@ -93,6 +94,19 @@ export function createApi(accounts, { trustProxy = false, limits = LIMITS } = {}
       const { ok, ...r } = accounts.saveProgress(user, b.rev, b.data);
       return { status: ok ? 200 : 409, body: r };
     },
+    async claim(req, user, b) {
+      limiter.hit(`c:${ipOf(req)}`, limits.name, 15 * MINUTE);
+      const digest = (s) => createHash('sha256').update(String(s).trim()).digest();
+      if (!adminCode || !timingSafeEqual(digest(b.code), digest(adminCode))) throw new Refused('Der Code stimmt nicht.', 403);
+      accounts.makeAdmin(user.id);
+      return { body: {} };
+    },
+    async admin(req, user, b) {
+      if (!accounts.isAdmin(user.id)) throw new Refused('Nur für Admins.', 403);
+      if (b.do === 'users') return { body: { users: accounts.findUsers(String(b.q ?? '').trim().slice(0, 20)) } };
+      if (b.do === 'xp' && Number.isInteger(b.user) && Number.isInteger(b.xp) && Math.abs(b.xp) <= 100_000) return { body: { ok: accounts.addXp(b.user, b.xp) } };
+      throw new Refused('Ungültige Anfrage.');
+    },
     async password(req, user, b) {
       const ok = guard(req, user);
       await accounts.changePassword(user, b.old, b.password);
@@ -106,7 +120,7 @@ export function createApi(accounts, { trustProxy = false, limits = LIMITS } = {}
       return { token: '', body: {} };
     },
   };
-  const NEEDS_LOGIN = new Set(['games', 'progress', 'password', 'delete']);
+  const NEEDS_LOGIN = new Set(['games', 'progress', 'password', 'delete', 'claim', 'admin']);
 
   async function handle(req, res, headers) {
     const send = (status, body, extra = {}) => res.writeHead(status, { ...headers, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extra }).end(JSON.stringify(body));

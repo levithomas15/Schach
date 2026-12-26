@@ -242,3 +242,37 @@ form{display:flex;flex-direction:column;gap:10px}form button{align-self:flex-sta
 }
 /* Finger statt Maus: größere Ziele in der Zugliste */
 @media(pointer:coarse){.moves button{min-height:44px}}
+
+/* Level, Designs, Admin */
+.lvl{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 7px;margin-left:8px;border-radius:13px;background:var(--yellow);color:#14172b;font-size:15px;font-weight:700;flex:none}
+.player .lvl{margin:0}
+.lvl.big{min-width:72px;height:72px;border-radius:36px;font-size:34px;margin:0}
+.levelcard{display:flex;flex-wrap:wrap;gap:16px 20px;align-items:center;background:var(--panel);color:var(--ink);text-decoration:none;border-radius:6px;padding:18px;margin-bottom:22px}
+.levelcard>div{flex:1 1 240px}.levelcard .meter{margin:8px 0}.levelcard .sub{display:block}
+#account{display:flex;align-items:center}
+.designs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,min(38vw,100dvh - 160px,560px));gap:clamp(20px,4vw,56px);align-items:start}
+.designs .daily{position:sticky;top:80px}
+.designs h2.gap{margin-top:20px}
+.tiles button:disabled{opacity:1;color:var(--soft)}.tiles button:disabled .sample,.tiles button:disabled .swatch{opacity:.45}
+.sample{display:flex;margin:0 0 6px -6px}.sample .piece{width:46px;height:46px}
+.tiles [aria-pressed=true] .sample{background:#b9c5ee;border-radius:4px;margin-left:0}
+.swatch{width:64px;height:32px;margin-bottom:8px;border-radius:4px;background:repeating-conic-gradient(var(--b) 0 25%,var(--a) 0 50%) 0 0/32px 32px}
+.squares .light{color:color-mix(in srgb,var(--sq-d) 60%,#000)}
+.squares .dark{color:color-mix(in srgb,var(--sq-d) 30%,#000)}
+.admin{width:min(720px,calc(100vw - 16px));max-height:calc(100dvh - 24px);border:0;border-radius:8px;padding:20px;background:var(--bg);color:var(--ink);overflow-y:auto}
+.admin::backdrop{background:#0a0d1cb3}
+.admin .profile{margin:0}.admin section{border-top:1px solid var(--line);padding:4px 0 16px}.admin h3{margin:12px 0 8px}
+.admin .actions{margin-bottom:10px}.admin .actions>b{flex:1 1 170px}.admin button{min-height:44px;padding:6px 14px}
+.admin .second[aria-pressed=true]{background:var(--blue);color:#fff}
+.admin .person{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;background:var(--panel);border-radius:6px;padding:8px 14px}
+.person button{width:auto;background:var(--bg)}.person .actions{margin-bottom:0}
+.admin form{margin-bottom:12px}
+.assist{background:#14172b;color:#fff;border-radius:6px;padding:12px 14px;display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline}
+.assist b{font-size:20px;color:var(--yellow)}.assist p{width:100%;font-size:16px}.assist .sub{color:#b9c0dd}
+.toasts{position:fixed;top:64px;left:0;right:0;z-index:50;display:grid;justify-items:center;gap:8px;pointer-events:none;padding:0 16px}
+.toasts p{background:var(--yellow);color:#14172b;font-weight:600;padding:12px 20px;border-radius:6px;box-shadow:0 4px 18px #0005;overflow-wrap:anywhere}
+@media(max-aspect-ratio:1/1),(max-width:820px) and (max-aspect-ratio:5/4){
+  .designs{grid-template-columns:minmax(0,1fr)}.designs .daily{position:static;grid-row:1;width:min(100%,46dvh)}
+  .panel>.assist{order:2}
+}
+@media(max-height:500px) and (min-aspect-ratio:5/4){.panel>.assist{order:2}.designs .daily{width:auto}}

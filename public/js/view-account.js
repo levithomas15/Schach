@@ -56,17 +56,27 @@ export default function konto(root, mode) {
       h('div', { class: 'card' }, tabs, ...body)));
   }
 
+  function levelCard() {
+    const l = account.level;
+    return h('a', { class: 'levelcard', href: '#/design' }, h('b', { class: 'lvl big' }, String(l.level)), h('div', {}, h('b', {}, `Level ${l.level}`),
+      h('span', { class: 'meter' }, h('i', { style: `width:${Math.min(100, (l.into / l.need) * 100)}%` })),
+      h('span', { class: 'sub' }, `${l.into} von ${l.need} Punkten bis zum nächsten Level. Sieg 50, Remis 25, Niederlage 15, Lektion 30, Eröffnung 20, Taktikaufgabe 5.`)), h('span', { class: 'btn main' }, 'Figuren und Bretter'));
+  }
+
   function profile() {
     if (!account.user) { enter('login'); return; }
     const games = h('div', {}, h('p', { class: 'note' }, 'Partien werden geladen …'));
     const numbers = h('dl', { class: 'figures wide' });
+    const card = h('div', {}, levelCard());
+    // Punkte können inzwischen auf dem Server dazugekommen sein.
+    account.refresh().then(() => { if (alive && account.user) card.replaceChildren(levelCard()); });
     const saved = h('p', { class: 'note', role: 'status' });
     const out = h('button', { class: 'second', onclick: async () => {
       out.disabled = true;
       try { await account.logout(); if (alive) enter('login'); } catch (e) { saved.textContent = e.message; out.disabled = false; }
     } }, 'Abmelden');
     swap(root,
-      h('section', { class: 'band' }, h('div', { class: 'profile' }, h('h1', {}, account.user.name), out), saved, numbers, h('h2', { class: 'gap' }, 'Letzte Online-Partien'), games),
+      h('section', { class: 'band' }, h('div', { class: 'profile' }, h('h1', {}, account.user.name), out), saved, card, numbers, h('h2', { class: 'gap' }, 'Letzte Online-Partien'), games),
       h('section', { class: 'band chapters' }, h('div', { class: 'two' },
         h('div', { class: 'settings' }, h('h2', {}, 'Passwort ändern'), form('Passwort ändern', [
           h('input', { type: 'text', name: 'username', autocomplete: 'username', value: account.user.name, hidden: true }),

@@ -136,6 +136,30 @@ export class Game {
     return !(pieces.length === 0 || (pieces.length === 1 && 'bn'.includes(pieces[0].type)));
   }
 
+  /** Eingriff eines Admins. Danach zählt die Partie nicht mehr für Punkte und Statistik. */
+  adminAct({ do: what, color, ms }, now = Date.now()) {
+    if (this.status !== 'playing') return false;
+    const side = color === 'w' || color === 'b';
+    if (what === 'assist') { /* nur vermerken */ } else if (what === 'time' && side && Number.isInteger(ms) && Math.abs(ms) <= 600_000) {
+      const left = this.remaining(color, now) + ms;
+      // Mindestens fünf Sekunden lassen, höchstens drei Stunden.
+      const next = Math.max(Math.min(5000, this.remaining(color, now)), Math.min(left, 3 * 3600_000));
+      this.clocks[color] += next - this.remaining(color, now);
+    } else if (what === 'win' && side) this.end(color, 'admin', now);
+    else if (what === 'drawn') this.end('draw', 'admin', now);
+    else if (what === 'abort') this.end(null, 'aborted', now);
+    else if (what === 'undo' && this.moves.length) {
+      const turn = this.chess.turn();
+      this.clocks[turn] = this.remaining(turn, now);
+      this.chess.undo();
+      this.moves.pop();
+      this.drawOffer = null;
+      this.turnStarted = now;
+    } else return false;
+    this.assisted = true;
+    return true;
+  }
+
   end(result, reason, now) {
     for (const c of ['w', 'b']) this.clocks[c] = this.remaining(c, now);
     this.status = 'over';
@@ -147,12 +171,13 @@ export class Game {
 
   /** Öffentlicher Zustand. Enthält nie die geheimen Spieler-Token. */
   view(token, now = Date.now()) {
-    const side = (c) => this.players[c] && { name: this.players[c].name, member: this.players[c].user != null, online: !this.gone[c] };
+    const side = (c) => this.players[c] && { name: this.players[c].name, member: this.players[c].user != null, level: this.players[c].level ?? null, online: !this.gone[c] };
     return {
       id: this.id, tc: this.tc, status: this.status, result: this.result, reason: this.reason,
       moves: this.moves, players: { w: side('w'), b: side('b') }, you: this.colorOf(token),
       clocks: { w: this.remaining('w', now), b: this.remaining('b', now) },
       ticking: this.ticking, drawOffer: this.drawOffer,
+      assisted: this.status === 'over' && !!this.assisted,
       rematch: [...this.rematch].map((t) => this.colorOf(t)), next: this.next || null,
     };
   }

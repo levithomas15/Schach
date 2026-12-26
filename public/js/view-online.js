@@ -1,4 +1,5 @@
 import { net } from './net.js';
+import { Assist, setCurrent } from './admin.js';
 import { account } from './account.js';
 import { GameTable } from './table.js';
 import { h, piece, clock, store, analyse, swap } from './util.js';
@@ -7,7 +8,7 @@ const TCS = [['1+0', 'Bullet'], ['3+2', 'Blitz'], ['5+0', 'Blitz'], ['5+3', 'Bli
 const REASONS = {
   mate: 'Schachmatt', resign: 'Aufgabe', time: 'Zeit abgelaufen', disconnect: 'Verbindung verloren', stalemate: 'Patt',
   material: 'Zu wenig Material', repetition: 'Dreifache Stellungswiederholung', fifty: '50-Züge-Regel', agreement: 'Einigung',
-  timeMaterial: 'Zeit abgelaufen, aber zu wenig Material zum Matt', aborted: 'Partie abgebrochen',
+  timeMaterial: 'Zeit abgelaufen, aber zu wenig Material zum Matt', aborted: 'Partie abgebrochen', admin: 'Vom Admin entschieden',
 };
 
 export function lobby(root) {
@@ -62,15 +63,18 @@ export function game(root, id) {
   let got = 0;
   let confirmResign = false;
   let toldNext = false;
-  const table = new GameTable({ onMove: (_, u) => {
+  const play = (u) => {
     // Sofort anzeigen; der Server bestätigt oder korrigiert.
     table.load([...g.moves, u]);
     table.setMovable(null);
     net.send({ t: 'move', id, m: u });
-  } });
+  };
+  const table = new GameTable({ onMove: (_, u) => play(u) });
+  const assist = new Assist({ table, id, play });
+  setCurrent({ id, assist });
   const status = h('div', { class: 'status', role: 'status' });
   const actions = h('div', { class: 'actions' });
-  table.panel.append(status, table.list, table.nav, actions);
+  table.panel.append(status, assist.el, table.list, table.nav, actions);
 
   const waiting = (text, ...more) => swap(root, h('section', { class: 'band narrow' }, h('h1', {}, text), ...more));
   const open = () => net.send({ t: 'open', id });
@@ -78,7 +82,7 @@ export function game(root, id) {
   function bar(el, c) {
     const p = g.players[c];
     const time = h('time', {}, '');
-    el.replaceChildren(piece(`${c}k`), h('b', {}, p.name, h('span', { class: 'sub' }, `${p.member || p.name === 'Gast' ? '' : ' (Gast)'}${g.you === c ? ' (du)' : ''}`)),
+    el.replaceChildren(piece(`${c}k`), h('b', {}, p.name, h('span', { class: 'sub' }, `${p.member || p.name === 'Gast' ? '' : ' (Gast)'}${g.you === c ? ' (du)' : ''}`)), p.level ? h('span', { class: 'lvl', title: 'Level' }, String(p.level)) : '',
       !p.online && g.status === 'playing' ? h('span', { class: 'sub' }, 'getrennt') : '', time);
     el.dataset.color = c;
   }
@@ -134,7 +138,7 @@ export function game(root, id) {
     } else {
       const head = g.reason === 'aborted' ? 'Abgebrochen' : g.result === 'draw' ? 'Remis'
         : g.you ? (g.result === g.you ? 'Du hast gewonnen' : 'Du hast verloren') : `${g.result === 'w' ? 'Weiß' : 'Schwarz'} gewinnt`;
-      status.replaceChildren(h('b', {}, head), h('p', {}, REASONS[g.reason] || ''));
+      status.replaceChildren(h('b', {}, head), h('p', {}, REASONS[g.reason] || ''), g.assisted ? h('p', {}, 'Der Admin hat eingegriffen. Diese Partie zählt nicht.') : '');
       const again = g.you && button(g.rematch.includes(g.you) ? 'Warte auf Antwort …' : g.rematch.includes(them) ? 'Revanche annehmen' : 'Revanche', () => net.send({ t: 'rematch', id }), 'main');
       if (again) again.disabled = g.rematch.includes(g.you);
       const pgn = () => table.pgn({ White: g.players.w.name, Black: g.players.b.name, Result: g.result === 'w' ? '1-0' : g.result === 'b' ? '0-1' : g.result === 'draw' ? '1/2-1/2' : '*' });
@@ -153,10 +157,10 @@ export function game(root, id) {
     if (m.t === 'error' && m.code === 'missing' && m.id === id) {
       waiting('Diese Partie gibt es nicht mehr', h('p', { class: 'lead' }, 'Der Link ist abgelaufen oder falsch.'), h('a', { class: 'btn main', href: '#/online' }, 'Neue Partie'));
     }
-    if (m.t === 'game' && m.game.id === id) { g = m.game; got = performance.now(); draw(); }
+    if (m.t === 'game' && m.game.id === id) { g = m.game; got = performance.now(); draw(); assist.update(g); }
   });
   waiting('Partie wird geladen …');
   if (net.up) open();
   const timer = setInterval(tick, 100);
-  return () => { off(); clearInterval(timer); table.destroy(); net.send({ t: 'leave' }); };
+  return () => { off(); assist.stop(); setCurrent(null); clearInterval(timer); table.destroy(); net.send({ t: 'leave' }); };
 }

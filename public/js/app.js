@@ -1,4 +1,7 @@
-import { h } from './util.js';
+import { h, paintBoard } from './util.js';
+import { sprite } from './designs.js';
+import { openAdmin } from './admin.js';
+import designs from './view-design.js';
 import { account } from './account.js';
 import konto from './view-account.js';
 import home from './view-home.js';
@@ -10,13 +13,15 @@ import { lobby, game } from './view-online.js';
 import { learn, lesson, opening } from './view-learn.js';
 
 const ROUTES = {
-  '': [home, 'Schach spielen und lernen'], konto: [konto, 'Konto', 'konto'], online: [lobby, 'Online spielen', 'online'], partie: [game, 'Partie', 'online'],
+  '': [home, 'Schach spielen und lernen'], konto: [konto, 'Konto', 'konto'], design: [designs, 'Figuren und Bretter', 'konto'], online: [lobby, 'Online spielen', 'online'], partie: [game, 'Partie', 'online'],
   computer: [computer, 'Gegen den Computer', 'computer'], lernen: [learn, 'Schach lernen', 'lernen'], lektion: [lesson, 'Lektion', 'lernen'],
   eroeffnung: [opening, 'Eröffnung', 'lernen'], falle: [opening, 'Falle', 'lernen'], sprint: [sprint, 'Taktik-Sprint', 'lernen'], koordinaten: [coords, 'Koordinaten', 'lernen'],
   taktik: [puzzles, 'Taktik', 'taktik'], analyse: [analysis, 'Analyse', 'analyse'],
 };
 const main = document.getElementById('main');
 let cleanup;
+document.body.insertAdjacentHTML('afterbegin', sprite());
+paintBoard();
 
 function route() {
   const [name, ...args] = location.hash.replace(/^#\/?/, '').split('/');
@@ -32,7 +37,21 @@ function route() {
   cleanup = view(root, ...args);
 }
 const link = document.getElementById('account');
-const showUser = () => { link.textContent = account.user?.name ?? 'Anmelden'; };
+// Drei schnelle Klicks in die linke untere Ecke öffnen das Admin-Menü.
+// Am Handy liegt dort das Menü, deshalb zählt auch der Bereich direkt darüber.
+let taps = [];
+addEventListener('pointerdown', (e) => {
+  const bar = document.querySelector('.site nav').getBoundingClientRect();
+  const floor = bar.top > innerHeight / 2 ? bar.top : innerHeight;
+  taps = e.clientX < 80 && e.clientY > floor - 80 ? [...taps, e.timeStamp].filter((t) => e.timeStamp - t < 1500) : [];
+  if (taps.length < 3 || document.querySelector('dialog[open]')) return;
+  taps = [];
+  // Erst nach dem Klick öffnen, damit er nicht im Menü landet.
+  setTimeout(openAdmin, 250);
+}, true);
+const showUser = () => {
+  link.replaceChildren(...(account.user ? [account.user.name, h('span', { class: 'lvl', title: 'Dein Level' }, String(account.level.level))] : ['Anmelden']));
+};
 account.addEventListener('change', showUser);
 await account.init();
 showUser();

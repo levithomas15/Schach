@@ -3,12 +3,12 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { promisify } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
+import { KEYS as PROGRESS_KEYS, progressXp, levelOf, GAME_XP } from '../public/js/progress.js';
 
 const scrypt = promisify(scryptCb);
 const COST = { N: 16384, r: 8, p: 5 };
 export const SESSION_MS = 60 * 864e5;
 const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const PROGRESS_KEYS = ['lessons', 'openings', 'puzzles', 'review', 'sprint', 'coords', 'today'];
 
 /** Fehler, dessen Text die Person sehen darf. */
 export class Refused extends Error {
@@ -69,6 +69,9 @@ export class Accounts {
       CREATE INDEX IF NOT EXISTS games_w ON games(w, played);
       CREATE INDEX IF NOT EXISTS games_b ON games(b, played);
     `);
+    // Spalten, die ältere Datenbanken noch nicht haben.
+    const have = new Set(this.db.prepare('PRAGMA table_info(users)').all().map((c) => c.name));
+    for (const c of ['xp', 'admin']) if (!have.has(c)) this.db.exec(`ALTER TABLE users ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0`);
     this.statements = new Map();
     this.cleanup();
   }
@@ -168,13 +171,40 @@ export class Accounts {
     return changes ? { ok: true, rev: rev + 1 } : { ok: false, ...this.progress(user) };
   }
 
+  profile(user) {
+    const r = this.q('SELECT id, name, xp, admin FROM users WHERE id = ?').get(user.id);
+    return { id: r.id, name: r.name, xp: r.xp, admin: !!r.admin };
+  }
+  level(id) {
+    const r = this.q('SELECT xp, progress FROM users WHERE id = ?').get(id);
+    return r ? levelOf(r.xp + progressXp(JSON.parse(r.progress))).level : null;
+  }
+  isAdmin(id) { return !!this.q('SELECT admin FROM users WHERE id = ?').get(id ?? null)?.admin; }
+  makeAdmin(id) { this.q('UPDATE users SET admin = 1 WHERE id = ?').run(id); }
+  addXp(id, xp) { return !!this.q('UPDATE users SET xp = max(0, min(10000000, xp + ?)) WHERE id = ?').run(xp, id).changes; }
+  findUsers(q) {
+    return this.q("SELECT id, name, admin, xp, progress FROM users WHERE instr(name_key, ?) OR ? = '' ORDER BY id DESC LIMIT 20").all(nameKey(q), q).map((r) => {
+      const xp = r.xp + progressXp(JSON.parse(r.progress));
+      return { id: r.id, name: r.name, admin: !!r.admin, xp, level: levelOf(xp).level };
+    });
+  }
+
+  /** Speichert eine beendete Partie. Rückgabe: Punkte je Farbe, nur für Konten. */
   saveGame(g) {
     const [w, b] = [g.players.w.user ?? null, g.players.b.user ?? null];
-    if (w == null && b == null) return;
+    if (g.assisted || (w == null && b == null)) return {};
     // Unterabfragen: Ein inzwischen gelöschtes Konto wird zu NULL.
     this.q(`INSERT INTO games (id, w, b, w_name, b_name, tc, moves, result, reason, played)
       VALUES (?, (SELECT id FROM users WHERE id = ?), (SELECT id FROM users WHERE id = ?), ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`)
       .run(g.id, w, b, g.players.w.name, g.players.b.name, g.tc, g.moves.join(' '), g.result, g.reason, Date.now());
+    const gained = {};
+    if (g.moves.length >= GAME_XP.minMoves) {
+      for (const [c, id] of [['w', w], ['b', b]]) {
+        const xp = g.result === 'draw' ? GAME_XP.draw : g.result === c ? GAME_XP.win : GAME_XP.loss;
+        if (id != null && this.addXp(id, xp)) gained[c] = xp;
+      }
+    }
+    return gained;
   }
   games(user) {
     const list = this.q('SELECT * FROM games WHERE w = ?1 OR b = ?1 ORDER BY played DESC LIMIT 30').all(user.id).map((r) => ({

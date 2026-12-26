@@ -1,3 +1,5 @@
+import { SETS, BOARDS } from './designs.js';
+
 export function h(tag, props, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) {
@@ -17,7 +19,29 @@ export function s(tag, attrs, ...kids) {
   el.append(...kids);
   return el;
 }
-export const piece = (code, cls = '') => s('svg', { viewBox: '0 0 40 40', class: `piece ${cls}`, 'aria-hidden': 'true' }, s('use', { href: `/img/pieces.svg#${code}` }));
+/** Gewählter Figurensatz und gewähltes Brett. */
+export function design() {
+  const d = store.get('design', null) || {};
+  return { set: Object.hasOwn(SETS, d.set) ? d.set : 'staunton', board: Object.hasOwn(BOARDS, d.board) ? d.board : 'blau' };
+}
+export function paintBoard() {
+  const b = BOARDS[design().board];
+  document.documentElement.style.setProperty('--sq-l', b.light);
+  document.documentElement.style.setProperty('--sq-d', b.dark);
+}
+export function setDesign(d) { store.set('design', d); paintBoard(); }
+export const piece = (code, cls = '', set = design().set) => {
+  const file = SETS[set].sprite;
+  return s('svg', { viewBox: file ? '0 0 40 40' : '0 0 100 100', class: `piece ${cls}`, 'aria-hidden': 'true' }, s('use', { href: file ? `${file}#${code}` : `#${set}-${code}` }));
+};
+let toasts;
+/** Kurze Meldung am oberen Rand, auch für Vorlesehilfen. */
+export function toast(text) {
+  if (!toasts) document.body.append(toasts = h('div', { class: 'toasts', role: 'status' }));
+  const el = h('p', {}, text);
+  toasts.append(el);
+  setTimeout(() => el.remove(), 6000);
+}
 
 const LETTERS = { K: 'K', Q: 'D', R: 'T', B: 'L', N: 'S' };
 /** Englische in deutsche Notation: Nf3 -> Sf3 */

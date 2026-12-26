@@ -17,6 +17,8 @@ npm test
 - **Computer:** acht Stufen, Tipps, Zurücknehmen, Spielstand bleibt erhalten.
 - **Lernen:** 27 Lektionen am Brett, 7 Eröffnungsfallen, 12 Eröffnungen zum Ansehen und Nachspielen, Koordinatentraining, Taktik-Sprint.
 - **Taktik:** 1396 Aufgaben passend zur eigenen Wertung. Nach einem Fehler zeigt die Engine die Widerlegung. Verpatztes kommt nach 1, 3, 7 und 21 Tagen wieder.
+- **Level und Designs:** Punkte für Partien, Lektionen und Taktik schalten 7 Figurensätze und 7 Bretter frei (`public/js/designs.js`).
+- **Admin-Menü:** drei schnelle Klicks in die linke untere Ecke (am Handy direkt über dem Menü), dann der Code. Ein Konto ist nötig. Beste Züge, Autopilot, Uhr, Rücknahme, Ergebnis, laufende Partien, Punkte vergeben, Ansagen. Partien mit Eingriff zählen nicht; beide sehen das am Ende.
 - **Analyse:** Engine-Varianten, Bewertung ganzer Partien, PGN und FEN.
 
 ## Veröffentlichen
@@ -29,6 +31,7 @@ Konten und beendete Partien liegen in einer SQLite-Datei (`data/schach.db`, Ordn
 | --- | --- |
 | `PORT` | Port, Standard 3000 |
 | `DATA_DIR` | Ordner der Datenbank |
+| `ADMIN_CODE` | Code für das Admin-Menü, Standard 654321. **Vor dem Veröffentlichen ändern**, denn der Standard steht hier im Repository |
 | `TRUST_PROXY=1` | Nur hinter einem eigenen Reverse Proxy setzen: nimmt die Adresse für die Anmeldebremse aus `X-Forwarded-For` |
 
 Laufende Partien liegen im Arbeitsspeicher: Ein Neustart beendet sie, und es darf nur eine Instanz laufen. Gäste haben ihren Fortschritt nur im `localStorage`.

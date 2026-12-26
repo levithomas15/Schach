@@ -1,6 +1,6 @@
-import { store, watchStore } from './util.js';
+import { store, watchStore, toast, paintBoard } from './util.js';
 import { net } from './net.js';
-import { KEYS, merge } from './progress.js';
+import { KEYS, merge, progressXp, levelOf } from './progress.js';
 
 const PRIVATE = [...KEYS, 'computer', 'analysis', 'name', 'token', 'owner', 'rev', 'dirty'];
 
@@ -25,10 +25,35 @@ class Account extends EventTarget {
       if (this.applying || !KEYS.includes(k)) return;
       this.changes = (this.changes || 0) + 1;
       store.set('dirty', true);
+      this.checkLevel();
       if (this.user) { clearTimeout(this.timer); this.timer = setTimeout(() => this.push(), 1200); }
+    });
+    net.addEventListener('msg', ({ detail: m }) => {
+      if (m.t === 'xp') { toast(`+${m.xp} Punkte für die Partie`); this.refresh(); }
+      if (m.t === 'notice') toast(m.text);
     });
     addEventListener('pagehide', () => { if (this.user && store.get('dirty', false)) this.push({ keepalive: true }); });
   }
+
+  /** Partiepunkte vom Server plus Lernpunkte aus diesem Browser. Gäste bleiben auf Level 1. */
+  get level() { return levelOf(this.user ? this.user.xp + progressXp(local()) : 0); }
+  checkLevel(quiet) {
+    const { level } = this.level;
+    if (!quiet && this.user && level > this.lastLevel) {
+      toast(`Level ${level} erreicht! Schau bei den Figuren und Brettern nach Neuem.`);
+      this.dispatchEvent(new Event('change'));
+    }
+    this.lastLevel = level;
+  }
+  async refresh() {
+    const { user } = await call('me').catch(() => ({}));
+    if (!user || user.id !== this.user?.id) return;
+    this.user = user;
+    this.checkLevel();
+    this.dispatchEvent(new Event('change'));
+  }
+  async claim(code) { await call('claim', { code }); await this.refresh(); net.restart(); }
+  admin(data) { return call('admin', data); }
 
   /** Beim Laden der Seite. Ohne Server geht es als Gast weiter. */
   async init() {
@@ -39,6 +64,7 @@ class Account extends EventTarget {
     this.applying = true;
     for (const k of KEYS) if (data[k] === undefined) store.del(k); else store.set(k, data[k]);
     this.applying = false;
+    paintBoard();
   }
 
   enter({ user, data, rev }) {
@@ -54,6 +80,7 @@ class Account extends EventTarget {
       store.set('dirty', mine);
       if (mine) this.push();
     }
+    this.checkLevel(true);
     this.dispatchEvent(new Event('change'));
   }
 
@@ -106,6 +133,7 @@ class Account extends EventTarget {
     clearTimeout(this.timer);
     this.user = null;
     for (const k of PRIVATE) store.del(k);
+    paintBoard();
     net.restart();
     this.dispatchEvent(new Event('change'));
   }
