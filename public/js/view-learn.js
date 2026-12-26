@@ -3,7 +3,7 @@ import { Board } from './board.js';
 import { engine } from './engine.js';
 import { CHAPTERS, LESSONS } from './lessons.js';
 import { OPENINGS, TRAPS } from './openings.js';
-import { h, piece, san, store, uci, parseUci, THEMES, review, todayCount, DAILY } from './util.js';
+import { h, piece, san, store, uci, parseUci, THEMES, review, todayCount, DAILY, touchDay, streak } from './util.js';
 
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 export const doneLessons = () => new Set(store.get('lessons', []));
@@ -21,7 +21,7 @@ export function learn(root) {
     h('a', { href: `#/${path}/${o.id}` }, h('b', {}, o.name), h('span', {}, known.has(o.id) ? `${o.level}, gekonnt` : o.level))));
   root.append(
     h('section', { class: 'band' }, h('h1', {}, 'Schach lernen'),
-      h('p', { class: 'lead' }, `${allDone} von ${LESSONS.length} Lektionen geschafft. Lieber jeden Tag kurz als einmal lang:`),
+      h('p', { class: 'lead' }, `${allDone} von ${LESSONS.length} Lektionen geschafft. ${streak() > 1 ? `Du übst seit ${streak()} Tagen in Folge, stark. Dein Plan für heute:` : 'Lieber jeden Tag kurz als einmal lang:'}`),
       h('ol', { class: 'plan' },
         task(!due, '#/taktik/wiederholen', 'Fehler wiederholen', due ? `${due} ${due === 1 ? 'Aufgabe ist' : 'Aufgaben sind'} heute fällig` : 'Heute ist nichts fällig'),
         next ? task(false, `#/lektion/${next.key}`, next.title, done.size ? 'Deine nächste Lektion' : 'Mit der ersten Lektion beginnen') : task(true, '#/analyse', 'Eigene Partie prüfen', 'Alle Lektionen geschafft'),
@@ -68,6 +68,7 @@ export function lesson(root, chapterId, lessonId) {
       const d = doneLessons();
       d.add(l.key);
       store.set('lessons', [...d]);
+      touchDay();
       const n = LESSONS[LESSONS.findIndex((x) => x.key === l.key) + 1];
       actions.replaceChildren(
         n ? h('a', { class: 'btn main', href: `#/lektion/${n.key}` }, `Nächste Lektion: ${n.title}`) : h('a', { class: 'btn main', href: '#/computer' }, 'Partie gegen den Computer'),
@@ -212,6 +213,7 @@ export function opening(root, id) {
     const me = run;
     if (at >= line.length) {
       draw();
+      touchDay();
       if (!errors) { const k = new Set(store.get('openings', [])); k.add(o.id); store.set('openings', [...k]); }
       say(errors ? 'Durchgespielt' : 'Fehlerfrei', errors ? `${errors} Fehler. Beim nächsten Mal sitzt es.` : 'Diese Variante kannst du.');
       const other = group[(group.indexOf(o) + 1) % group.length];

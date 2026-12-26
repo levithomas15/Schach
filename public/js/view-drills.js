@@ -1,6 +1,6 @@
 import { Board } from './board.js';
 import { PuzzleRun } from './view-puzzles.js';
-import { h, store, loadPuzzles, clock, review } from './util.js';
+import { h, store, touchDay, loadPuzzles, clock, review } from './util.js';
 
 const SPRINT_MS = 180_000;
 const COORD_MS = 30_000;
@@ -46,6 +46,7 @@ export function sprint(root) {
     run?.stop();
     const best = store.get('sprint', 0);
     if (score > best) store.set('sprint', score);
+    touchDay();
     last = '';
     figures();
     ui.say(score > best ? `Neuer Rekord: ${score}` : `${score} gelöst`, missed.size ? 'Die verpatzten Aufgaben kommen morgen in deine Wiederholung.' : '');

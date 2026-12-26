@@ -1,7 +1,8 @@
 import { engine, LEVELS } from './engine.js';
 import { account } from './account.js';
 import { GameTable } from './table.js';
-import { h, piece, store, analyse, san, parseUci, swap } from './util.js';
+import { play as sound } from './sound.js';
+import { h, celebrate, touchDay, piece, store, analyse, san, parseUci, swap } from './util.js';
 
 export default function computer(root) {
   const saved = store.get('computer', null);
@@ -39,8 +40,8 @@ export default function computer(root) {
     table = new GameTable({ flip: g.you === 'b', onMove: (_, u) => add(u) });
     const mine = table;
     const active = () => alive && table === mine;
-    table.top.append(piece(`${g.you === 'w' ? 'b' : 'w'}k`), h('b', {}, `Computer, Stufe ${g.level + 1}`), h('span', { class: 'sub' }, LEVELS[g.level].name));
-    table.bottom.append(piece(`${g.you}k`), h('b', {}, account.user?.name || store.get('name', '') || 'Du'));
+    table.top.append(piece(`${g.you === 'w' ? 'b' : 'w'}k`), h('b', {}, `Computer, Stufe ${g.level + 1}`), h('span', { class: 'sub' }, LEVELS[g.level].name), table.taken[g.you === 'w' ? 'b' : 'w']);
+    table.bottom.append(piece(`${g.you}k`), h('b', {}, account.user?.name || store.get('name', '') || 'Du'), table.taken[g.you]);
     table.panel.append(status, table.list, table.nav, actions);
     swap(root, table.root);
 
@@ -57,6 +58,12 @@ export default function computer(root) {
       else if (c.isInsufficientMaterial()) g.over = ['Remis', 'Zu wenig Material'];
       else if (c.isThreefoldRepetition()) g.over = ['Remis', 'Dreifache Stellungswiederholung'];
       else if (c.isDrawByFiftyMoves()) g.over = ['Remis', '50-Züge-Regel'];
+      if (g.over) {
+        const won = g.over[0] === 'Du hast gewonnen';
+        setTimeout(() => sound(won ? 'win' : g.over?.[0] === 'Remis' ? 'draw' : 'lose'), 250);
+        if (won) celebrate();
+        touchDay();
+      }
       save();
       next();
     }

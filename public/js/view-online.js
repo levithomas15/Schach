@@ -2,9 +2,11 @@ import { net } from './net.js';
 import { Assist, setCurrent } from './admin.js';
 import { account } from './account.js';
 import { GameTable } from './table.js';
-import { h, piece, clock, store, analyse, swap } from './util.js';
+import { play as sound } from './sound.js';
+import { h, celebrate, touchDay, piece, clock, store, analyse, swap } from './util.js';
 
 const TCS = [['1+0', 'Bullet'], ['3+2', 'Blitz'], ['5+0', 'Blitz'], ['5+3', 'Blitz'], ['10+0', 'Schnell'], ['15+10', 'Schnell'], ['30+0', 'Klassisch']];
+const SAYINGS = ['👍', '😄', '😮', '🤔', 'Viel Glück!', 'Gut gespielt!', 'Danke!', 'Ups!'];
 const REASONS = {
   mate: 'Schachmatt', resign: 'Aufgabe', time: 'Zeit abgelaufen', disconnect: 'Verbindung verloren', stalemate: 'Patt',
   material: 'Zu wenig Material', repetition: 'Dreifache Stellungswiederholung', fifty: '50-Züge-Regel', agreement: 'Einigung',
@@ -26,6 +28,9 @@ export function lobby(root) {
     if (seeking) { net.send({ t: 'unseek' }); seeking = false; } else net.send({ t: 'seek', tc });
     draw();
   } });
+  // Wenn niemand da ist, soll man nicht ewig warten müssen.
+  let lonely = null;
+  const other = h('p', { class: 'note', hidden: true }, 'Gerade ist niemand da. ', h('a', { href: '#/computer' }, 'Spiel so lange gegen den Computer'), ' oder schick Freunden einen Link.');
   const colors = h('div', { class: 'seg', role: 'group', 'aria-label': 'Deine Farbe' }, ...[['w', 'Weiß'], ['r', 'Zufall'], ['b', 'Schwarz']].map(([c, t]) =>
     h('button', { 'data-c': c, onclick: () => { color = c; draw(); } }, t)));
   const invite = h('button', { class: 'second', onclick: () => { saveName(); net.send({ t: 'create', tc, color }); } }, 'Einladungslink erstellen');
@@ -35,17 +40,19 @@ export function lobby(root) {
     for (const b of colors.children) b.setAttribute('aria-pressed', b.dataset.c === color);
     seek.textContent = seeking ? 'Suche abbrechen' : 'Gegner suchen';
     seek.classList.toggle('busy', seeking);
+    if (seeking) lonely ??= setTimeout(() => { other.hidden = false; }, 12_000);
+    else { clearTimeout(lonely); lonely = null; other.hidden = true; }
     seek.disabled = invite.disabled = !net.up;
     const n = net.stats;
     status.textContent = !net.up ? 'Verbinde mit dem Server …' : seeking ? `Suche jemanden für ${tc} …`
       : n ? `${n.online} online, ${n.playing} laufende ${n.playing === 1 ? 'Partie' : 'Partien'}` : '';
   }
   root.append(h('section', { class: 'band' },
-    h('h1', {}, 'Online spielen'),
+    h('div', { class: 'profile plainrow' }, h('h1', {}, 'Online spielen'), h('a', { class: 'btn second', href: '#/rangliste' }, 'Rangliste')),
     h('p', { class: 'lead' }, 'Minuten pro Person, dahinter der Bonus in Sekunden je Zug.'),
     times,
     h('div', { class: 'two' },
-      h('div', { class: 'card' }, h('h2', {}, 'Offene Gegnersuche'), ...(account.user ? [h('p', {}, 'Du spielst als ', h('b', {}, account.user.name), '.')] : [h('label', { for: 'name' }, 'Dein Name'), name, h('p', { class: 'note' }, 'Mit einem ', h('a', { href: '#/konto/registrieren' }, 'Konto'), ' werden deine Partien gespeichert.')]), seek, status),
+      h('div', { class: 'card' }, h('h2', {}, 'Offene Gegnersuche'), ...(account.user ? [h('p', {}, 'Du spielst als ', h('b', {}, account.user.name), '.')] : [h('label', { for: 'name' }, 'Dein Name'), name, h('p', { class: 'note' }, 'Mit einem ', h('a', { href: '#/konto/registrieren' }, 'Konto'), ' werden deine Partien gespeichert.')]), seek, status, other),
       h('div', { class: 'card' }, h('h2', {}, 'Mit Freunden'), h('p', {}, 'Erstelle einen Link und schicke ihn weiter. Wer ihn zuerst öffnet, spielt gegen dich.'), colors, invite))));
   const off = net.listen((m) => {
     if (m.t === 'seeking') seeking = true;
@@ -55,7 +62,7 @@ export function lobby(root) {
     if (m.t === 'error' && m.code === 'full') status.textContent = 'Der Server ist gerade voll. Versuch es später noch einmal.';
   });
   draw();
-  return () => { off(); if (seeking) net.send({ t: 'unseek' }); };
+  return () => { off(); clearTimeout(lonely); if (seeking) net.send({ t: 'unseek' }); };
 }
 
 export function game(root, id) {
@@ -63,18 +70,34 @@ export function game(root, id) {
   let got = 0;
   let confirmResign = false;
   let toldNext = false;
+  let premove = null;
+  let before = null;
+  let warned = false;
   const play = (u) => {
     // Sofort anzeigen; der Server bestätigt oder korrigiert.
     table.load([...g.moves, u]);
     table.setMovable(null);
     net.send({ t: 'move', id, m: u });
   };
-  const table = new GameTable({ onMove: (_, u) => play(u) });
+  const table = new GameTable({ onMove: (_, u) => play(u), onPremove: (u) => { premove = u; } });
   const assist = new Assist({ table, id, play });
   setCurrent({ id, assist });
   const status = h('div', { class: 'status', role: 'status' });
   const actions = h('div', { class: 'actions' });
-  table.panel.append(status, assist.el, table.list, table.nav, actions);
+  const says = h('div', { class: 'says', role: 'group', 'aria-label': 'Reaktion senden' }, ...SAYINGS.map((t, n) => h('button', { onclick: () => {
+    net.send({ t: 'say', id, n });
+    for (const b of says.children) b.disabled = true;
+    setTimeout(() => { for (const b of says.children) b.disabled = false; }, 3000);
+  } }, t)));
+  function bubble(c, n) {
+    if (!SAYINGS[n]) return;
+    const el = [table.top, table.bottom].find((x) => x.dataset.color === c);
+    table.root.querySelector(`.bubble[data-c=${c}]`)?.remove();
+    const b = h('span', { class: 'bubble', 'data-c': c, role: 'status' }, SAYINGS[n]);
+    el?.append(b);
+    setTimeout(() => b.remove(), 4000);
+  }
+  table.panel.append(status, assist.el, table.list, table.nav, actions, says);
 
   const waiting = (text, ...more) => swap(root, h('section', { class: 'band narrow' }, h('h1', {}, text), ...more));
   const open = () => net.send({ t: 'open', id });
@@ -82,8 +105,9 @@ export function game(root, id) {
   function bar(el, c) {
     const p = g.players[c];
     const time = h('time', {}, '');
-    el.replaceChildren(piece(`${c}k`), h('b', {}, p.name, h('span', { class: 'sub' }, `${p.member || p.name === 'Gast' ? '' : ' (Gast)'}${g.you === c ? ' (du)' : ''}`)), p.level ? h('span', { class: 'lvl', title: 'Level' }, String(p.level)) : '',
-      !p.online && g.status === 'playing' ? h('span', { class: 'sub' }, 'getrennt') : '', time);
+    const said = el.querySelector('.bubble');
+    el.replaceChildren(piece(`${c}k`), h('b', {}, p.name, h('span', { class: 'sub' }, `${p.member || p.name === 'Gast' ? '' : ' (Gast)'}${g.you === c ? ' (du)' : ''}`)), p.level ? h('span', { class: 'lvl', title: 'Level' }, String(p.level)) : '', p.rating ? h('span', { class: 'sub', title: 'Wertung' }, String(p.rating)) : '', table.taken[c],
+      !p.online && g.status === 'playing' ? h('span', { class: 'sub' }, 'getrennt') : '', time, said || '');
     el.dataset.color = c;
   }
 
@@ -96,6 +120,7 @@ export function game(root, id) {
       const ms = Math.max(0, g.clocks[c] - (run ? performance.now() - got : 0));
       const t = el.querySelector('time');
       t.textContent = clock(ms);
+      if (run && c === g.you && ms < 20_000 && !warned) { warned = true; sound('low'); }
       t.className = `${g.status === 'playing' && c === turn ? 'run' : ''} ${ms < 20_000 && g.status === 'playing' ? 'low' : ''}`;
     }
   }
@@ -121,6 +146,20 @@ export function game(root, id) {
     const turn = g.moves.length % 2 ? 'b' : 'w';
     const playing = g.status === 'playing';
     table.setMovable(playing && g.you === turn ? g.you : null);
+    table.board.set({ pre: playing && g.you && table.atEnd ? g.you : null, ...(playing && g.you !== turn ? {} : { premove: null }) });
+    says.hidden = !g.you;
+    if (playing && g.you === turn && premove) {
+      const u = premove;
+      premove = null;
+      if (table.chess.moves({ verbose: true }).some((m) => m.lan === u)) { play(u); return; }
+    }
+    if (!playing) premove = null;
+    if (before === 'playing' && !playing && g.you && g.reason !== 'aborted') {
+      setTimeout(() => sound(g.result === 'draw' ? 'draw' : g.result === g.you ? 'win' : 'lose'), 250);
+      if (g.result === g.you) celebrate();
+      touchDay();
+    }
+    before = g.status;
     const them = g.you === 'w' ? 'b' : 'w';
 
     if (playing) {
@@ -157,6 +196,7 @@ export function game(root, id) {
     if (m.t === 'error' && m.code === 'missing' && m.id === id) {
       waiting('Diese Partie gibt es nicht mehr', h('p', { class: 'lead' }, 'Der Link ist abgelaufen oder falsch.'), h('a', { class: 'btn main', href: '#/online' }, 'Neue Partie'));
     }
+    if (m.t === 'say' && m.id === id) bubble(m.color, m.n);
     if (m.t === 'game' && m.game.id === id) { g = m.game; got = performance.now(); draw(); assist.update(g); }
   });
   waiting('Partie wird geladen …');

@@ -115,6 +115,23 @@ export const review = {
     store.set('review', all);
   },
 };
+/** Vermerkt, dass heute geübt wurde, und zählt Tage in Folge. */
+export function touchDay() {
+  const d = store.get('days', { last: 0, streak: 0, best: 0 });
+  const now = today();
+  if (d.last === now) return;
+  const streak = d.last === now - 1 ? d.streak + 1 : 1;
+  store.set('days', { last: now, streak, best: Math.max(d.best, streak) });
+}
+export const streak = () => { const d = store.get('days', {}); return d.last >= today() - 1 ? d.streak : 0; };
+/** Kleines Feuerwerk aus Brettfeldern. */
+export function celebrate() {
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const box = h('div', { class: 'party', 'aria-hidden': 'true' }, ...Array.from({ length: 44 }, (_, i) => h('i', {
+    style: `--x:${Math.random() * 100}vw;--d:${(Math.random() * 0.5).toFixed(2)}s;--r:${Math.round(Math.random() * 900 - 450)}deg;--s:${8 + Math.round(Math.random() * 12)}px;background:${['#ffd02e', '#1f3fb5', '#e8382a', '#7b93de'][i % 4]}` })));
+  document.body.append(box);
+  setTimeout(() => box.remove(), 3200);
+}
 export const DAILY = 10;
 export const todayCount = () => { const t = store.get('today', {}); return t.day === today() ? t.n : 0; };
-export const countToday = () => store.set('today', { day: today(), n: todayCount() + 1 });
+export const countToday = () => { store.set('today', { day: today(), n: todayCount() + 1 }); touchDay(); };

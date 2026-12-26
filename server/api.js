@@ -63,6 +63,7 @@ export function createApi(accounts, { trustProxy = false, limits = LIMITS, admin
 
   const GET = {
     me: (req, user) => ({ body: state(user) }),
+    top: () => ({ body: { list: accounts.top() } }),
     games: (req, user) => ({ body: accounts.games(user) }),
   };
   const POST = {

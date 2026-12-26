@@ -1,5 +1,5 @@
 // Lernfortschritt, der mit dem Konto wandert, und wie zwei Stände zusammengeführt werden.
-export const KEYS = ['lessons', 'openings', 'puzzles', 'review', 'sprint', 'coords', 'today', 'design'];
+export const KEYS = ['lessons', 'openings', 'puzzles', 'review', 'sprint', 'coords', 'today', 'design', 'days'];
 
 const union = (a = [], b = []) => [...new Set([...a, ...b])];
 
@@ -14,6 +14,11 @@ export function merge(a, b) {
   }
   out.review = { ...a.review };
   for (const [id, r] of Object.entries(b.review || {})) if (!out.review[id] || r.box < out.review[id].box) out.review[id] = r;
+  const [da, db] = [a.days, b.days];
+  if (da || db) {
+    const newer = !da || (db && (db.last > da.last || (db.last === da.last && db.streak > da.streak))) ? db : da;
+    out.days = { ...newer, best: Math.max(da?.best || 0, db?.best || 0) };
+  }
   if (a.design || b.design) out.design = b.design || a.design;
   const [ta, tb] = [a.today, b.today];
   if (ta || tb) out.today = !tb || (ta && (ta.day > tb.day || (ta.day === tb.day && ta.n >= tb.n))) ? ta : tb;
@@ -33,6 +38,11 @@ export function levelOf(xp) {
   while (level < MAX_LEVEL && xp >= 50 * level * (level + 1)) level++;
   const from = 50 * level * (level - 1);
   return { level, xp, into: xp - from, need: level * 100 };
+}
+/** Neue Wertungen nach Elo. score: 1 Sieg, 0,5 Remis, 0 Niederlage. Neulinge bewegen sich schneller. */
+export function elo(mine, theirs, score, rated) {
+  const expected = 1 / (1 + 10 ** ((theirs - mine) / 400));
+  return Math.max(100, Math.round(mine + (rated < 20 ? 40 : 20) * (score - expected)));
 }
 /** Punkte für eine Online-Partie. Sehr kurze Partien zählen nicht. */
 export const GAME_XP = { win: 50, draw: 25, loss: 15, minMoves: 10 };

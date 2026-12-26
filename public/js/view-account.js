@@ -1,5 +1,6 @@
 import { Chess } from '/vendor/chess.js';
 import { account } from './account.js';
+import { achievements } from './achievements.js';
 import { h, piece, analyse, parseUci, swap } from './util.js';
 
 const field = (id, label, props = {}) => [h('label', { for: id }, label), h('input', { id, name: id, required: true, ...props })];
@@ -66,6 +67,9 @@ export default function konto(root, mode) {
   function profile() {
     if (!account.user) { enter('login'); return; }
     const games = h('div', {}, h('p', { class: 'note' }, 'Partien werden geladen …'));
+    const badges = h('div', { class: 'badges' });
+    const drawBadges = (stats) => badges.replaceChildren(...achievements(account.progress, stats).map((a) => h('div', { class: a.done ? 'done' : '' }, piece(a.icon), h('div', {}, h('b', {}, a.name), h('span', { class: 'sub' }, a.about), a.done ? h('span', {}, 'Geschafft') : h('span', { class: 'meter', role: 'img', 'aria-label': `${a.n} von ${a.goal}` }, h('i', { style: `width:${(a.n / a.goal) * 100}%` }))))));
+    drawBadges(null);
     const numbers = h('dl', { class: 'figures wide' });
     const card = h('div', {}, levelCard());
     // Punkte können inzwischen auf dem Server dazugekommen sein.
@@ -76,7 +80,7 @@ export default function konto(root, mode) {
       try { await account.logout(); if (alive) enter('login'); } catch (e) { saved.textContent = e.message; out.disabled = false; }
     } }, 'Abmelden');
     swap(root,
-      h('section', { class: 'band' }, h('div', { class: 'profile' }, h('h1', {}, account.user.name), out), saved, card, numbers, h('h2', { class: 'gap' }, 'Letzte Online-Partien'), games),
+      h('section', { class: 'band' }, h('div', { class: 'profile' }, h('h1', {}, account.user.name), out), saved, card, numbers, h('h2', { class: 'gap' }, 'Letzte Online-Partien'), games, h('h2', { class: 'gap' }, 'Erfolge'), badges),
       h('section', { class: 'band chapters' }, h('div', { class: 'two' },
         h('div', { class: 'settings' }, h('h2', {}, 'Passwort ändern'), form('Passwort ändern', [
           h('input', { type: 'text', name: 'username', autocomplete: 'username', value: account.user.name, hidden: true }),
@@ -87,8 +91,9 @@ export default function konto(root, mode) {
             async (v) => { await account.remove(v.confirm); if (alive) enter('register'); }, 'danger')))));
 
     account.games().then(({ list, stats }) => {
-      if (!alive) return;
-      numbers.replaceChildren(...[['Partien', stats.total], ['Gewonnen', stats.won], ['Remis', stats.drawn], ['Verloren', stats.lost]].map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, String(v)))));
+      if (!alive || !account.user) return;
+      drawBadges(stats);
+      numbers.replaceChildren(...[['Wertung', account.user.rating], ['Partien', stats.total], ['Gewonnen', stats.won], ['Remis', stats.drawn], ['Verloren', stats.lost]].map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, String(v)))));
       if (!list.length) { games.replaceChildren(h('p', { class: 'note' }, 'Noch keine. Beendete Online-Partien erscheinen hier.'), h('a', { class: 'btn main', href: '#/online' }, 'Online spielen')); return; }
       games.replaceChildren(h('ul', { class: 'games' }, ...list.map((g) => {
         const end = g.result === 'draw' ? 'Remis' : g.result === g.you ? 'Gewonnen' : 'Verloren';

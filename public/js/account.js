@@ -29,7 +29,7 @@ class Account extends EventTarget {
       if (this.user) { clearTimeout(this.timer); this.timer = setTimeout(() => this.push(), 1200); }
     });
     net.addEventListener('msg', ({ detail: m }) => {
-      if (m.t === 'xp') { toast(`+${m.xp} Punkte für die Partie`); this.refresh(); }
+      if (m.t === 'xp') { toast([m.xp ? `+${m.xp} Punkte` : '', m.rating ? `Wertung ${m.rating} (${m.delta >= 0 ? '+' : '−'}${Math.abs(m.delta)})` : ''].filter(Boolean).join(', ')); this.refresh(); }
       if (m.t === 'notice') toast(m.text);
     });
     addEventListener('pagehide', () => { if (this.user && store.get('dirty', false)) this.push({ keepalive: true }); });
@@ -121,6 +121,8 @@ class Account extends EventTarget {
   reset(name, code, password) { return this.start('reset', { name, code, password }); }
   password(old, password) { return call('password', { old, password }); }
   games() { return call('games'); }
+  top() { return call('top'); }
+  get progress() { return local(); }
 
   async logout() {
     if (store.get('dirty', false)) await this.push();

@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { promisify } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
-import { KEYS as PROGRESS_KEYS, progressXp, levelOf, GAME_XP } from '../public/js/progress.js';
+import { KEYS as PROGRESS_KEYS, progressXp, levelOf, elo, GAME_XP } from '../public/js/progress.js';
 
 const scrypt = promisify(scryptCb);
 const COST = { N: 16384, r: 8, p: 5 };
@@ -71,7 +71,7 @@ export class Accounts {
     `);
     // Spalten, die ältere Datenbanken noch nicht haben.
     const have = new Set(this.db.prepare('PRAGMA table_info(users)').all().map((c) => c.name));
-    for (const c of ['xp', 'admin']) if (!have.has(c)) this.db.exec(`ALTER TABLE users ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0`);
+    for (const [c, v] of [['xp', 0], ['admin', 0], ['rating', 1200], ['rated', 0]]) if (!have.has(c)) this.db.exec(`ALTER TABLE users ADD COLUMN ${c} INTEGER NOT NULL DEFAULT ${v}`);
     this.statements = new Map();
     this.cleanup();
   }
@@ -172,12 +172,17 @@ export class Accounts {
   }
 
   profile(user) {
-    const r = this.q('SELECT id, name, xp, admin FROM users WHERE id = ?').get(user.id);
-    return { id: r.id, name: r.name, xp: r.xp, admin: !!r.admin };
+    const r = this.q('SELECT id, name, xp, admin, rating FROM users WHERE id = ?').get(user.id);
+    return { id: r.id, name: r.name, xp: r.xp, admin: !!r.admin, rating: r.rating };
   }
-  level(id) {
-    const r = this.q('SELECT xp, progress FROM users WHERE id = ?').get(id);
-    return r ? levelOf(r.xp + progressXp(JSON.parse(r.progress))).level : null;
+  /** Level und Wertung zur Anzeige in einer Partie. */
+  standing(id) {
+    const r = this.q('SELECT xp, progress, rating FROM users WHERE id = ?').get(id ?? null);
+    return r ? { level: levelOf(r.xp + progressXp(JSON.parse(r.progress))).level, rating: r.rating } : null;
+  }
+  top() {
+    return this.q('SELECT name, rating, rated, xp, progress FROM users WHERE rated > 0 ORDER BY rating DESC, rated DESC LIMIT 50').all()
+      .map((r) => ({ name: r.name, rating: r.rating, rated: r.rated, level: levelOf(r.xp + progressXp(JSON.parse(r.progress))).level }));
   }
   isAdmin(id) { return !!this.q('SELECT admin FROM users WHERE id = ?').get(id ?? null)?.admin; }
   makeAdmin(id) { this.q('UPDATE users SET admin = 1 WHERE id = ?').run(id); }
@@ -189,19 +194,31 @@ export class Accounts {
     });
   }
 
-  /** Speichert eine beendete Partie. Rückgabe: Punkte je Farbe, nur für Konten. */
+  /** Speichert eine beendete Partie. Rückgabe: Punkte und Wertung je Farbe, nur für Konten. */
   saveGame(g) {
     const [w, b] = [g.players.w.user ?? null, g.players.b.user ?? null];
     if (g.assisted || (w == null && b == null)) return {};
     // Unterabfragen: Ein inzwischen gelöschtes Konto wird zu NULL.
-    this.q(`INSERT INTO games (id, w, b, w_name, b_name, tc, moves, result, reason, played)
+    const { changes } = this.q(`INSERT INTO games (id, w, b, w_name, b_name, tc, moves, result, reason, played)
       VALUES (?, (SELECT id FROM users WHERE id = ?), (SELECT id FROM users WHERE id = ?), ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`)
       .run(g.id, w, b, g.players.w.name, g.players.b.name, g.tc, g.moves.join(' '), g.result, g.reason, Date.now());
+    if (!changes) return {};
     const gained = {};
     if (g.moves.length >= GAME_XP.minMoves) {
       for (const [c, id] of [['w', w], ['b', b]]) {
         const xp = g.result === 'draw' ? GAME_XP.draw : g.result === c ? GAME_XP.win : GAME_XP.loss;
-        if (id != null && this.addXp(id, xp)) gained[c] = xp;
+        if (id != null && this.addXp(id, xp)) gained[c] = { xp };
+      }
+    }
+    // Gewertet wird nur Konto gegen Konto, aber jede Länge: Sonst könnte man Niederlagen durch frühes Aufgeben umgehen.
+    const get = (id) => this.q('SELECT rating, rated FROM users WHERE id = ?').get(id ?? null);
+    const [rw, rb] = [get(w), get(b)];
+    if (rw && rb && w !== b) {
+      const score = g.result === 'draw' ? 0.5 : g.result === 'w' ? 1 : 0;
+      for (const [c, id, me, foe, s] of [['w', w, rw, rb, score], ['b', b, rb, rw, 1 - score]]) {
+        const rating = elo(me.rating, foe.rating, s, me.rated);
+        this.q('UPDATE users SET rating = ?, rated = rated + 1 WHERE id = ?').run(rating, id);
+        gained[c] = { ...gained[c], rating, delta: rating - me.rating };
       }
     }
     return gained;

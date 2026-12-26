@@ -1,4 +1,5 @@
 import { Chess } from '/vendor/chess.js';
+import { play } from './sound.js';
 import { h, s, piece, uci } from './util.js';
 
 const FILES = 'abcdefgh';
@@ -7,9 +8,10 @@ const NAMES = { k: 'König', q: 'Dame', r: 'Turm', b: 'Läufer', n: 'Springer', 
 /** Schachbrett: Klicken, Ziehen und Tastatur. Regeln prüft chess.js, Entscheidungen trifft der Aufrufer in onMove. */
 export class Board {
   constructor(opts = {}) {
-    this.state = { fen: '8/8/8/8/8/8/8/8 w - - 0 1', flip: false, movable: null, last: null, arrows: [], marks: [], stars: [], wrong: null };
+    this.state = { fen: '8/8/8/8/8/8/8/8 w - - 0 1', flip: false, movable: null, last: null, arrows: [], marks: [], stars: [], wrong: null, pre: null, premove: null };
     this.onMove = opts.onMove || (() => {});
     this.onSquare = opts.onSquare;
+    this.onPremove = opts.onPremove || (() => {});
     this.pieces = new Map();
     this.squares = h('div', { class: 'squares' });
     this.layer = h('div', { class: 'pieces' });
@@ -39,10 +41,15 @@ export class Board {
       this.closePromotion();
       this.cancelDrag();
       if (this.state.fen !== before.fen) this.selected = null;
+      // Für Vorauszüge: dieselbe Stellung, als wäre man selbst dran.
+      const p = this.state.fen.split(' ');
+      this.ahead = new Chess([p[0], p[1] === 'w' ? 'b' : 'w', p[2], '-', p[4], p[5]].join(' '), { skipValidation: true });
     }
     if (rest.movable !== undefined && rest.movable !== before.movable) this.selected = null;
     this.layoutSquares();
+    const count = this.pieces.size;
     this.syncPieces();
+    if (this.state.last && this.state.last !== before.last && this.state.fen !== before.fen) play(this.chess.inCheck() ? 'check' : this.pieces.size < count ? 'capture' : 'move');
     this.paint();
   }
 
@@ -102,20 +109,23 @@ export class Board {
 
   canPick(sq) {
     const p = this.chess.get(sq);
-    const { movable } = this.state;
+    const { movable, pre } = this.state;
+    if (!movable && pre) return !!p && p.color === pre && pre !== this.chess.turn();
     return p && movable && (movable === 'both' || movable === p.color) && p.color === this.chess.turn();
   }
 
-  dests(sq) { return sq ? this.chess.moves({ square: sq, verbose: true }) : []; }
+  get waiting() { return !this.state.movable && !!this.state.pre && this.state.pre !== this.chess.turn(); }
+  dests(sq) { return sq ? (this.waiting ? this.ahead : this.chess).moves({ square: sq, verbose: true }) : []; }
 
   paint() {
-    const { last, marks, stars, wrong, arrows } = this.state;
+    const { last, marks, stars, wrong, arrows, premove } = this.state;
     const dest = new Set(this.dests(this.selected).map((m) => m.to));
     let check = null;
     if (this.chess.inCheck()) check = this.chess.findPiece({ type: 'k', color: this.chess.turn() })[0];
     for (const [sq, el] of Object.entries(this.cells)) {
       const cls = [el.dataset.base];
       if (last && (last.slice(0, 2) === sq || last.slice(2, 4) === sq)) cls.push('last');
+      if (premove && (premove.slice(0, 2) === sq || premove.slice(2, 4) === sq)) cls.push('pre');
       if (sq === this.selected) cls.push('sel');
       if (dest.has(sq)) cls.push(this.chess.get(sq) ? 'hit' : 'dot');
       if (sq === check) cls.push('check');
@@ -126,7 +136,7 @@ export class Board {
       el.className = cls.join(' ');
     }
     this.arrows.replaceChildren(...arrows.map((a) => this.arrow(a)));
-    this.el.classList.toggle('active', !!this.state.movable);
+    this.el.classList.toggle('active', !!this.state.movable || this.waiting);
   }
 
   arrow(a) {
@@ -144,6 +154,7 @@ export class Board {
     if (!sq) return;
     if (this.onSquare) { e.preventDefault(); this.onSquare(sq); return; }
     this.cursor = null;
+    if (this.state.premove) this.setPremove(null);
     if (this.selected && this.selected !== sq && this.tryMove(this.selected, sq)) return;
     if (this.canPick(sq)) {
       e.preventDefault();
@@ -195,10 +206,18 @@ export class Board {
     const options = this.dests(from).filter((m) => m.to === to);
     if (!options.length || !this.canPick(from)) return false;
     this.selected = null;
+    // Vorauszug: Bauern werden dabei zur Dame.
+    if (this.waiting) { this.setPremove(from + to + (options[0].promotion ? 'q' : '')); return true; }
     this.paint();
     if (options[0].promotion) this.askPromotion(options);
     else this.commit(options[0]);
     return true;
+  }
+
+  setPremove(u) {
+    this.state.premove = u;
+    this.onPremove(u);
+    this.paint();
   }
 
   commit(move) {
@@ -229,7 +248,7 @@ export class Board {
   key(e) {
     const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (step) {
-      if (!this.state.movable && !this.onSquare) return; // sonst blättern die Pfeiltasten in der Partie
+      if (!this.state.movable && !this.waiting && !this.onSquare) return; // sonst blättern die Pfeiltasten in der Partie
       e.preventDefault();
       e.stopPropagation();
       const [x, y] = this.cursor ? this.xy(this.cursor) : [4 - step[0], 6 - step[1]];

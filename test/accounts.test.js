@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WebSocket } from 'ws';
 import { start } from '../server/index.js';
-import { merge, levelOf, progressXp } from '../public/js/progress.js';
+import { elo, merge, levelOf, progressXp } from '../public/js/progress.js';
 
 const app = await start(0, { db: ':memory:', limits: { register: 50, login: 200, name: 4, write: 100 } });
 const base = `http://localhost:${app.port}`;
@@ -178,11 +178,43 @@ test('Admin: nur mit Code, Eingriffe werden geprüft und nicht gewertet', async 
 test('Punkte nur für ernsthafte Partien', async () => {
   const a = await join('Paula');
   const g = (n, extra) => app.accounts.saveGame({ id: `xp${n}${!!extra}`, tc: '5+0', players: { w: { user: a.user.id, name: 'Paula' }, b: { name: 'Gast' } }, moves: Array(n).fill('e2e4'), result: 'w', reason: 'resign', ...extra });
-  assert.deepEqual([g(4), g(10), g(12, { assisted: true })], [{}, { w: 50 }, {}]);
+  assert.deepEqual([g(4), g(10), g(12, { assisted: true })], [{}, { w: { xp: 50 } }, {}]);
   assert.equal((await a.call('me')).user.xp, 50);
 });
 test('Level und manipulierter Fortschritt', () => {
   assert.deepEqual([0, 99, 100, 299, 300, 600, 1e9].map((x) => levelOf(x).level), [1, 1, 2, 2, 3, 4, 50]);
   for (const p of [null, {}, { lessons: 5, puzzles: { solved: 'x' } }, { puzzles: { solved: -9 } }]) assert.equal(progressXp(p), 0);
   assert.equal(progressXp({ lessons: ['a', 'a', 'b'], puzzles: { solved: 2 } }), 70);
+});
+test('Wertung: nur Konto gegen Konto, Rangliste ohne private Daten', async () => {
+  const [a, b] = [await join('Rosa'), await join('Sven')];
+  const game = (id, extra) => app.accounts.saveGame({ id, tc: '5+0', players: { w: { user: a.user.id, name: 'Rosa' }, b: { user: b.user.id, name: 'Sven' } }, moves: ['e2e4', 'e7e5'], result: 'w', reason: 'resign', ...extra });
+  assert.deepEqual(game('r1'), { w: { rating: 1220, delta: 20 }, b: { rating: 1180, delta: -20 } });
+  assert.deepEqual(game('r1'), {}); // dieselbe Partie zählt nicht doppelt
+  assert.deepEqual(game('r2', { assisted: true }), {});
+  assert.deepEqual(game('r3', { players: { w: { user: a.user.id, name: 'Rosa' }, b: { name: 'Gast' } } }), {});
+  const { list } = await browser().call('top');
+  assert.deepEqual(list.filter((u) => ['Rosa', 'Sven'].includes(u.name)).map((u) => [u.name, u.rating]), [['Rosa', 1220], ['Sven', 1180]]);
+  assert.deepEqual(Object.keys(list[0]).sort(), ['level', 'name', 'rated', 'rating']);
+  assert.ok(elo(1200, 2000, 1, 50) > elo(1200, 1200, 1, 50));
+  assert.equal(elo(100, 100, 0, 0), 100);
+});
+test('Reaktionen: feste Auswahl, gebremst', async () => {
+  const p = await player(null, 'Tom');
+  p.send({ t: 'create', tc: '5+0', color: 'w' });
+  const id = await p.until((_, ws) => ws.created);
+  p.send({ t: 'open', id });
+  await p.until((g) => g);
+  const got = [];
+  const me = [...app.lobby.clients].find((c) => c.watching === id);
+  const send = me.send;
+  me.send = (m) => { if (m.t === 'say') got.push(m.n); send(m); };
+  for (const n of [99, '<b>', 2, 3]) p.send({ t: 'say', id, n });
+  await new Promise((r) => { setTimeout(r, 100); });
+  assert.deepEqual(got, [2]);
+});
+test('Vorrat für den Offline-Betrieb enthält alle Skripte', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const sw = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
+  for (const f of readdirSync(new URL('../public/js', import.meta.url))) assert.ok(sw.includes(`'${f.replace('.js', '')}'`), f);
 });

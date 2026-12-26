@@ -10,8 +10,8 @@ const cleanName = (n) => String(n ?? '').replace(/[\p{C}]/gu, '').trim().slice(0
 
 /** Verwaltet Verbindungen, Gegnersuche und laufende Partien (im Arbeitsspeicher). */
 export class Lobby {
-  constructor({ onFinish = () => {}, isAdmin = () => false, levelOf = () => null } = {}) {
-    Object.assign(this, { onFinish, isAdmin, levelOf });
+  constructor({ onFinish = () => {}, isAdmin = () => false, standing = () => null } = {}) {
+    Object.assign(this, { onFinish, isAdmin, standing });
     this.clients = new Set();
     this.games = new Map();
     this.seeks = new Map(); // tc -> client
@@ -24,7 +24,7 @@ export class Lobby {
     return client;
   }
 
-  playerOf({ token, name, user }) { return { token, name, user: user?.id ?? null, level: user ? this.levelOf(user.id) : null }; }
+  playerOf({ token, name, user }) { return { token, name, user: user?.id ?? null, ...(user && this.standing(user.id)) }; }
 
   disconnect(client) {
     this.clients.delete(client);
@@ -80,6 +80,14 @@ export class Lobby {
       case 'resign': changed = game.resign(color); break;
       case 'draw': changed = game.draw(color); break;
       case 'decline': changed = game.declineDraw(color); break;
+      case 'say': {
+        // Nur feste Sprüche, kein freier Text. Höchstens einer alle zwei Sekunden.
+        const now = Date.now();
+        if (!Number.isInteger(msg.n) || msg.n < 0 || msg.n > 7 || now - (client.said || 0) < 2000) return;
+        client.said = now;
+        for (const c of this.clients) if (c.watching === game.id) c.send({ t: 'say', id: game.id, color, n: msg.n });
+        return;
+      }
       case 'rematch': changed = this.rematch(game, client); break;
     }
     if (changed) this.publish(game);
@@ -191,8 +199,8 @@ export class Lobby {
         try {
           const gained = this.onFinish(game) || {};
           for (const c of this.clients) {
-            const xp = c.watching === game.id && gained[game.colorOf(c.token)];
-            if (xp) c.send({ t: 'xp', xp });
+            const gain = c.watching === game.id && gained[game.colorOf(c.token)];
+            if (gain) c.send({ t: 'xp', ...gain });
           }
         } catch (e) { console.error('Partie nicht gespeichert', e); }
       }

@@ -15,6 +15,9 @@ npm test
 - **Online:** Gegnersuche, Einladungslink, sieben Bedenkzeiten, Remisangebot, Aufgabe, Revanche, Zuschauen, automatische Neuverbindung. Züge und Uhr prüft allein der Server.
 - **Konto:** Name und Passwort, keine E-Mail. Lernfortschritt und Online-Partien sind auf jedem Gerät da. Vergessenes Passwort per Wiederherstellungscode, Konto selbst löschbar.
 - **Computer:** acht Stufen, Tipps, Zurücknehmen, Spielstand bleibt erhalten.
+- **Wertung:** Elo ab 1200 für Partien zwischen Konten, mit Rangliste. Reaktionen aus festen Sprüchen, Vorauszüge, Töne, geschlagene Figuren.
+- **App:** auf dem Startbildschirm installierbar (HTTPS nötig). Computer, Lektionen und Taktik gehen auch ohne Internet.
+- **Erfolge** und Tagesserie auf der Kontoseite und im Lernbereich.
 - **Lernen:** 27 Lektionen am Brett, 7 Eröffnungsfallen, 12 Eröffnungen zum Ansehen und Nachspielen, Koordinatentraining, Taktik-Sprint.
 - **Taktik:** 1396 Aufgaben passend zur eigenen Wertung. Nach einem Fehler zeigt die Engine die Widerlegung. Verpatztes kommt nach 1, 3, 7 und 21 Tagen wieder.
 - **Level und Designs:** Punkte für Partien, Lektionen und Taktik schalten 7 Figurensätze und 7 Bretter frei (`public/js/designs.js`).

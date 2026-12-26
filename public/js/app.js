@@ -1,6 +1,8 @@
 import { h, paintBoard } from './util.js';
 import { sprite } from './designs.js';
 import { openAdmin } from './admin.js';
+import top from './view-top.js';
+import { soundOn, setSound } from './sound.js';
 import designs from './view-design.js';
 import { account } from './account.js';
 import konto from './view-account.js';
@@ -16,7 +18,7 @@ const ROUTES = {
   '': [home, 'Schach spielen und lernen'], konto: [konto, 'Konto', 'konto'], design: [designs, 'Figuren und Bretter', 'konto'], online: [lobby, 'Online spielen', 'online'], partie: [game, 'Partie', 'online'],
   computer: [computer, 'Gegen den Computer', 'computer'], lernen: [learn, 'Schach lernen', 'lernen'], lektion: [lesson, 'Lektion', 'lernen'],
   eroeffnung: [opening, 'Eröffnung', 'lernen'], falle: [opening, 'Falle', 'lernen'], sprint: [sprint, 'Taktik-Sprint', 'lernen'], koordinaten: [coords, 'Koordinaten', 'lernen'],
-  taktik: [puzzles, 'Taktik', 'taktik'], analyse: [analysis, 'Analyse', 'analyse'],
+  rangliste: [top, 'Rangliste', 'online'], taktik: [puzzles, 'Taktik', 'taktik'], analyse: [analysis, 'Analyse', 'analyse'],
 };
 const main = document.getElementById('main');
 let cleanup;
@@ -49,8 +51,13 @@ addEventListener('pointerdown', (e) => {
   // Erst nach dem Klick öffnen, damit er nicht im Menü landet.
   setTimeout(openAdmin, 250);
 }, true);
+const sound = document.getElementById('sound');
+const showSound = () => { sound.classList.toggle('mute', !soundOn()); sound.setAttribute('aria-label', soundOn() ? 'Ton ausschalten' : 'Ton einschalten'); };
+sound.addEventListener('click', () => { setSound(!soundOn()); showSound(); });
+showSound();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 const showUser = () => {
-  link.replaceChildren(...(account.user ? [account.user.name, h('span', { class: 'lvl', title: 'Dein Level' }, String(account.level.level))] : ['Anmelden']));
+  link.replaceChildren(...(account.user ? [h('span', { class: 'who' }, account.user.name), h('span', { class: 'lvl', title: 'Dein Level' }, String(account.level.level))] : ['Anmelden']));
 };
 account.addEventListener('change', showUser);
 await account.init();

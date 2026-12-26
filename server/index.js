@@ -22,7 +22,7 @@ const VENDOR = {
 };
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.wasm': 'application/wasm',
+  '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.png': 'image/png', '.webmanifest': 'application/manifest+json',
 };
 const HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -56,7 +56,7 @@ async function serve(req, res) {
 export function start(port = process.env.PORT ?? 3000, { db, limits, adminCode = process.env.ADMIN_CODE || '654321' } = {}) {
   const accounts = new Accounts(db ?? join(process.env.DATA_DIR || join(ROOT, 'data'), 'schach.db'));
   const api = createApi(accounts, { trustProxy: process.env.TRUST_PROXY === '1', limits, adminCode });
-  const lobby = new Lobby({ onFinish: (g) => accounts.saveGame(g), isAdmin: (id) => accounts.isAdmin(id), levelOf: (id) => accounts.level(id) });
+  const lobby = new Lobby({ onFinish: (g) => accounts.saveGame(g), isAdmin: (id) => accounts.isAdmin(id), standing: (id) => accounts.standing(id) });
   const server = createServer((req, res) => {
     if (req.url.startsWith('/api/')) { api.handle(req, res, HEADERS); return; }
     serve(req, res).catch(() => res.destroy());
