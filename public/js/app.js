@@ -1,4 +1,4 @@
-import { h, paintBoard } from './util.js';
+import { h, paintBoard, STATIC } from './util.js';
 import { sprite } from './designs.js';
 import { openAdmin } from './admin.js';
 import top from './view-top.js';
@@ -20,6 +20,11 @@ const ROUTES = {
   eroeffnung: [opening, 'Eröffnung', 'lernen'], falle: [opening, 'Falle', 'lernen'], sprint: [sprint, 'Taktik-Sprint', 'lernen'], koordinaten: [coords, 'Koordinaten', 'lernen'],
   rangliste: [top, 'Rangliste', 'online'], taktik: [puzzles, 'Taktik', 'taktik'], analyse: [analysis, 'Analyse', 'analyse'],
 };
+/** Ersatz für alles, was einen Server braucht. */
+const offline = (root) => root.append(h('section', { class: 'band narrow' }, h('h1', {}, 'Hier nicht verfügbar'),
+  h('p', { class: 'lead' }, 'Online-Partien, Konten und die Rangliste brauchen einen Server. Diese Fassung der Seite läuft ohne. Alles andere kannst du ganz normal nutzen.'),
+  h('div', { class: 'row' }, h('a', { class: 'btn main', href: '#/computer' }, 'Gegen 190 Computergegner'), h('a', { class: 'btn second', href: '#/lernen' }, 'Schach lernen'))));
+if (STATIC) for (const k of ['online', 'partie', 'konto', 'rangliste']) ROUTES[k][0] = offline;
 const main = document.getElementById('main');
 let cleanup;
 document.body.insertAdjacentHTML('afterbegin', sprite());
@@ -43,6 +48,7 @@ const link = document.getElementById('account');
 // Am Handy liegt dort das Menü, deshalb zählt auch der Bereich direkt darüber.
 let taps = [];
 addEventListener('pointerdown', (e) => {
+  if (STATIC) return;
   const bar = document.querySelector('.site nav').getBoundingClientRect();
   const floor = bar.top > innerHeight / 2 ? bar.top : innerHeight;
   taps = e.clientX < 80 && e.clientY > floor - 80 ? [...taps, e.timeStamp].filter((t) => e.timeStamp - t < 1500) : [];
@@ -55,9 +61,10 @@ const sound = document.getElementById('sound');
 const showSound = () => { sound.classList.toggle('mute', !soundOn()); sound.setAttribute('aria-label', soundOn() ? 'Ton ausschalten' : 'Ton einschalten'); };
 sound.addEventListener('click', () => { setSound(!soundOn()); showSound(); });
 showSound();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 const showUser = () => {
-  link.replaceChildren(...(account.user ? [h('span', { class: 'who' }, account.user.name), h('span', { class: 'lvl', title: 'Dein Level' }, String(account.level.level))] : ['Anmelden']));
+  link.replaceChildren(...(account.user ? [h('span', { class: 'who' }, account.user.name), h('span', { class: 'lvl', title: 'Dein Level' }, String(account.level.level))] : STATIC ? ['Level', h('span', { class: 'lvl' }, String(account.level.level))] : ['Anmelden']));
+  if (STATIC) link.hash = '#/design';
 };
 account.addEventListener('change', showUser);
 await account.init();

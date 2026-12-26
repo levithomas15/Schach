@@ -1,4 +1,4 @@
-import { Chess } from '/vendor/chess.js';
+import { Chess } from '../vendor/chess.js';
 import { account } from './account.js';
 import { engine } from './engine.js';
 import { net } from './net.js';

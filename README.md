@@ -41,6 +41,10 @@ Laufende Partien liegen im Arbeitsspeicher: Ein Neustart beendet sie, und es dar
 
 Passwörter werden mit scrypt gehasht, Sitzungen und Wiederherstellungscodes nur als Hash gespeichert. Ohne HTTPS gehen Passwörter im Klartext über das Netz, also öffentlich nur mit HTTPS betreiben.
 
+## GitHub Pages
+
+`npm run build:pages` schreibt eine Fassung ohne Server nach `docs/`: Computer, Lernen, Taktik, Analyse und Designs. Online-Partien, Konten, Rangliste und Admin-Menü fehlen dort. Einschalten unter Settings → Pages → Deploy from a branch, Ordner `/docs`. Nach jeder Änderung an `public/` neu bauen, `npm test` prüft das.
+
 ## Aufbau
 
 - `server/game.js` Regeln, Uhr und Ende einer Partie; `lobby.js` Gegnersuche und Nachrichten; `index.js` HTTP und WebSocket; `accounts.js` Datenbank und Passwörter; `api.js` Konto-Schnittstelle

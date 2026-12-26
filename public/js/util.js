@@ -54,6 +54,8 @@ export const clock = (ms) => {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
 
+/** Fassung ohne Server, zum Beispiel auf GitHub Pages: kein Online-Spiel, keine Konten. */
+export const STATIC = document.documentElement.hasAttribute('data-static');
 const KEY = 'schach.';
 const watchers = [];
 export const watchStore = (fn) => watchers.push(fn);
@@ -87,7 +89,7 @@ export const THEMES = {
   attraction: 'Hinlenkung', sacrifice: 'Opfer', promotion: 'Umwandlung', trappedPiece: 'Gefangene Figur', endgame: 'Endspiel',
 };
 let puzzles;
-export const loadPuzzles = () => (puzzles ??= fetch('/data/puzzles.json').then((r) => {
+export const loadPuzzles = () => (puzzles ??= fetch('data/puzzles.json').then((r) => {
   if (!r.ok) throw new Error('Aufgaben nicht geladen');
   return r.json();
 }).then((a) => a.map(([id, fen, moves, rating, themes]) => ({ id, fen, moves: moves.split(' '), rating, themes: themes.split(' ') })))

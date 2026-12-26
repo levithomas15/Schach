@@ -1,4 +1,4 @@
-@font-face{font-family:Jost;src:url(/vendor/jost.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Jost;src:url(vendor/jost.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{
   color-scheme:light dark;
   --bg:light-dark(#fff,#10131f);--ink:light-dark(#14172b,#eef0fa);--soft:light-dark(#565b75,#a9afcb);

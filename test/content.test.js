@@ -82,3 +82,17 @@ test('190 Computergegner von 100 bis 2000, genau ein Mr Beast', async () => {
   assert.ok(good(2000) > 1950 && good(100) < 1500);
   assert.equal(choose([{ mate: 1, pv: ['m'] }, { cp: 900, pv: ['x'] }], 1), 'm');
 });
+test('docs/ für GitHub Pages ist aktuell', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const { mkdtempSync, readdirSync, statSync, rmSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const { fileURLToPath } = await import('node:url');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const tmp = mkdtempSync(join(tmpdir(), 'schach-'));
+  execFileSync(process.execPath, [join(root, 'scripts/build-pages.mjs'), tmp]);
+  const files = (d) => readdirSync(d, { recursive: true }).filter((f) => statSync(join(d, f)).isFile()).sort();
+  assert.deepEqual(files(join(root, 'docs')), files(tmp));
+  for (const f of files(tmp)) assert.ok(readFileSync(join(tmp, f)).equals(readFileSync(join(root, 'docs', f))), `${f} veraltet: npm run build:pages`);
+  rmSync(tmp, { recursive: true });
+});

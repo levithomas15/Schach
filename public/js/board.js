@@ -1,4 +1,4 @@
-import { Chess } from '/vendor/chess.js';
+import { Chess } from '../vendor/chess.js';
 import { play } from './sound.js';
 import { h, s, piece, uci } from './util.js';
 

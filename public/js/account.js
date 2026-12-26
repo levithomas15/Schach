@@ -1,4 +1,4 @@
-import { store, watchStore, toast, paintBoard } from './util.js';
+import { store, watchStore, toast, paintBoard, STATIC } from './util.js';
 import { net } from './net.js';
 import { KEYS, merge, progressXp, levelOf } from './progress.js';
 
@@ -7,7 +7,7 @@ const PRIVATE = [...KEYS, 'computer', 'analysis', 'name', 'token', 'owner', 'rev
 async function call(path, body, opts = {}) {
   let res;
   try {
-    res = await fetch(`/api/${path}`, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), ...opts } : opts);
+    res = await fetch(`api/${path}`, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), ...opts } : opts);
   } catch { throw new Error('Keine Verbindung zum Server.'); }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.error || 'Das hat nicht geklappt.'), { status: res.status, data });
@@ -35,17 +35,18 @@ class Account extends EventTarget {
     addEventListener('pagehide', () => { if (this.user && store.get('dirty', false)) this.push({ keepalive: true }); });
   }
 
-  /** Partiepunkte vom Server plus Lernpunkte aus diesem Browser. Gäste bleiben auf Level 1. */
-  get level() { return levelOf(this.user ? this.user.xp + progressXp(local()) : 0); }
+  /** Partiepunkte vom Server plus Lernpunkte aus diesem Browser. Gäste bleiben auf Level 1, außer es gibt gar keine Konten. */
+  get level() { return levelOf(this.user || STATIC ? (this.user?.xp || 0) + progressXp(local()) : 0); }
   checkLevel(quiet) {
     const { level } = this.level;
-    if (!quiet && this.user && level > this.lastLevel) {
+    if (!quiet && (this.user || STATIC) && level > this.lastLevel) {
       toast(`Level ${level} erreicht! Schau bei den Figuren und Brettern nach Neuem.`);
       this.dispatchEvent(new Event('change'));
     }
     this.lastLevel = level;
   }
   async refresh() {
+    if (STATIC) return;
     const { user } = await call('me').catch(() => ({}));
     if (!user || user.id !== this.user?.id) return;
     this.user = user;
@@ -57,6 +58,7 @@ class Account extends EventTarget {
 
   /** Beim Laden der Seite. Ohne Server geht es als Gast weiter. */
   async init() {
+    if (STATIC) { this.checkLevel(true); return; }
     try { this.enter(await call('me', null, { signal: AbortSignal.timeout(4000) })); } catch { /* offline */ }
   }
 

@@ -1,7 +1,8 @@
 import { account } from './account.js';
 import { Board } from './board.js';
 import { SETS, BOARDS } from './designs.js';
-import { h, piece, design, setDesign } from './util.js';
+import { badges } from './achievements.js';
+import { h, piece, design, setDesign, STATIC } from './util.js';
 
 /** Figuren und Bretter auswählen. Höhere Level schalten mehr frei. */
 export default function designs(root) {
@@ -27,8 +28,9 @@ export default function designs(root) {
   const lead = h('span', {}, String(account.level.level));
   account.refresh().then(() => { if (alive) { lead.textContent = account.level.level; draw(); } });
   root.append(h('section', { class: 'band designs' }, h('div', {}, h('h1', {}, 'Figuren und Bretter'),
-    account.user ? h('p', { class: 'lead' }, 'Du bist Level ', lead, '. Sammle Punkte mit Partien, Lektionen und Taktik, um mehr freizuschalten.')
+    account.user || STATIC ? h('p', { class: 'lead' }, 'Du bist Level ', lead, STATIC ? '. Sammle Punkte mit Lektionen (30), Eröffnungen (20), Taktik (5) und besiegten Computergegnern (20), um mehr freizuschalten.' : '. Sammle Punkte mit Partien, Lektionen und Taktik, um mehr freizuschalten.')
       : h('p', { class: 'lead' }, 'Mit einem ', h('a', { href: '#/konto/registrieren' }, 'Konto'), ' sammelst du Punkte und schaltest weitere Designs frei.'),
-    h('h2', { class: 'gap' }, 'Figuren'), sets, h('h2', { class: 'gap' }, 'Bretter'), boards), holder));
+    h('h2', { class: 'gap' }, 'Figuren'), sets, h('h2', { class: 'gap' }, 'Bretter'), boards,
+    STATIC ? [h('h2', { class: 'gap' }, 'Erfolge'), badges(account.progress)] : ''), holder));
   return () => { alive = false; };
 }

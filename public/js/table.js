@@ -1,4 +1,4 @@
-import { Chess } from '/vendor/chess.js';
+import { Chess } from '../vendor/chess.js';
 import { Board } from './board.js';
 import { h, piece, san, parseUci } from './util.js';
 

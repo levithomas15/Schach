@@ -1,4 +1,4 @@
-import { Chess } from '/vendor/chess.js';
+import { Chess } from '../vendor/chess.js';
 import { Board } from './board.js';
 import { engine } from './engine.js';
 import { h, san, store, loadPuzzles, parseUci, THEMES, today, review, countToday } from './util.js';

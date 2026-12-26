@@ -1,12 +1,13 @@
-import { store, token } from './util.js';
+import { store, token, STATIC } from './util.js';
 
 /** Eine WebSocket-Verbindung für die ganze Seite, verbindet sich bei Abbruch selbst neu. */
 class Net extends EventTarget {
   connect() {
+    if (STATIC) return;
     if (this.ws && this.ws.readyState <= 1) return;
     clearTimeout(this.timer);
     this.up = false;
-    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+    const ws = new WebSocket(new URL('ws', document.baseURI).href.replace(/^http/, 'ws'));
     this.ws = ws;
     ws.onopen = () => this.hello();
     ws.onmessage = (e) => {

@@ -129,7 +129,7 @@ export function game(root, id) {
 
   function draw() {
     if (g.status === 'waiting') {
-      const link = `${location.origin}/#/partie/${id}`;
+      const link = `${location.href.split('#')[0]}#/partie/${id}`;
       const field = h('input', { id: 'link', readonly: true, value: link, 'aria-label': 'Einladungslink', onfocus: (e) => e.target.select() });
       const copy = button('Link kopieren', async () => {
         try { await navigator.clipboard.writeText(link); copy.textContent = 'Kopiert'; } catch { field.focus(); copy.textContent = 'Bitte von Hand kopieren'; }

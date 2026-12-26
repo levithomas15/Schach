@@ -1,6 +1,6 @@
-import { Chess } from '/vendor/chess.js';
+import { Chess } from '../vendor/chess.js';
 import { account } from './account.js';
-import { achievements } from './achievements.js';
+import { badges as badgeGrid } from './achievements.js';
 import { h, piece, analyse, parseUci, swap } from './util.js';
 
 const field = (id, label, props = {}) => [h('label', { for: id }, label), h('input', { id, name: id, required: true, ...props })];
@@ -67,8 +67,8 @@ export default function konto(root, mode) {
   function profile() {
     if (!account.user) { enter('login'); return; }
     const games = h('div', {}, h('p', { class: 'note' }, 'Partien werden geladen …'));
-    const badges = h('div', { class: 'badges' });
-    const drawBadges = (stats) => badges.replaceChildren(...achievements(account.progress, stats).map((a) => h('div', { class: a.done ? 'done' : '' }, piece(a.icon), h('div', {}, h('b', {}, a.name), h('span', { class: 'sub' }, a.about), a.done ? h('span', {}, 'Geschafft') : h('span', { class: 'meter', role: 'img', 'aria-label': `${a.n} von ${a.goal}` }, h('i', { style: `width:${(a.n / a.goal) * 100}%` }))))));
+    const badges = h('div');
+    const drawBadges = (stats) => badges.replaceChildren(badgeGrid(account.progress, stats));
     drawBadges(null);
     const numbers = h('dl', { class: 'figures wide' });
     const card = h('div', {}, levelCard());

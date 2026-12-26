@@ -23,7 +23,7 @@ const HARTWIG = {
 // [hell, mittel, dunkel, Kontur, Linie]
 export const SETS = {
   staunton: { name: 'Staunton', level: 1, w: ['#ffffff', '#f3ead7', '#c9b691', '#3a2f22', '#8d7a59'], b: ['#6d7285', '#2f3344', '#12141f', '#07080d', '#a4aac2'] },
-  klassik: { name: 'Klassik', level: 1, sprite: '/img/pieces.svg' },
+  klassik: { name: 'Klassik', level: 1, sprite: 'img/pieces.svg' },
   holz: { name: 'Holz', level: 2, w: ['#ffe9bf', '#e8bd78', '#b77f3c', '#5a3511', '#8f5c25'], b: ['#a5674a', '#6a3320', '#37160c', '#1c0a05', '#d99a78'] },
   bauhaus: { name: 'Bauhaus', level: 3, shapes: HARTWIG, w: ['#ffffff', '#ffffff', '#ffffff', '#14172b', '#14172b'], b: ['#14172b', '#14172b', '#14172b', '#ffffff', '#ffffff'] },
   rubin: { name: 'Eis und Rubin', level: 5, w: ['#ffffff', '#cfeeff', '#79b9dd', '#1d4f70', '#4a8fb8'], b: ['#ff7f8d', '#b3132f', '#5c0216', '#2e000a', '#ffb3bc'] },

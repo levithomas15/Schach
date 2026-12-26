@@ -1,3 +1,4 @@
+import { h, piece, STATIC } from './util.js';
 import { CHAPTERS, LESSONS } from './lessons.js';
 import { BOTS } from './bots.js';
 import { TRAPS, OPENINGS } from './openings.js';
@@ -25,3 +26,6 @@ export const achievements = (p, s) => LIST.map(([icon, name, about, get, goal]) 
   const n = Math.min(goal, get(p, s));
   return { icon, name, about, n, goal, done: n >= goal };
 });
+export const badges = (p, s) => h('div', { class: 'badges' }, ...achievements(p, s).filter((a) => !STATIC || !a.about.includes('Online')).map((a) =>
+  h('div', { class: a.done ? 'done' : '' }, piece(a.icon), h('div', {}, h('b', {}, a.name), h('span', { class: 'sub' }, a.about),
+    a.done ? h('span', {}, 'Geschafft') : h('span', { class: 'meter', role: 'img', 'aria-label': `${a.n} von ${a.goal}` }, h('i', { style: `width:${(a.n / a.goal) * 100}%` }))))));

@@ -2,7 +2,7 @@
 class Engine {
   boot() {
     this.ready ??= new Promise((ok, fail) => {
-      this.worker = new Worker('/vendor/stockfish-19-lite-single.js');
+      this.worker = new Worker('vendor/stockfish-19-lite-single.js');
       this.worker.onmessage = (e) => {
         const line = String(e.data);
         if (line === 'uciok') this.send('isready');
