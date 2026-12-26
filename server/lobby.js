@@ -8,16 +8,20 @@ const MAX_GAMES = 5000;
 
 const cleanName = (n) => String(n ?? '').replace(/[\p{C}]/gu, '').trim().slice(0, 20) || 'Gast';
 
+const playerOf = ({ token, name, user }) => ({ token, name, user: user?.id ?? null });
+
 /** Verwaltet Verbindungen, Gegnersuche und laufende Partien (im Arbeitsspeicher). */
 export class Lobby {
-  constructor() {
+  constructor({ onFinish = () => {} } = {}) {
+    this.onFinish = onFinish;
     this.clients = new Set();
     this.games = new Map();
     this.seeks = new Map(); // tc -> client
   }
 
-  connect(send) {
-    const client = { send, token: null, name: 'Gast', watching: null, budget: 40, refilled: Date.now() };
+  /** user kommt aus der geprüften Sitzung, nie aus Nachrichten. */
+  connect(send, user = null) {
+    const client = { send, user, token: null, name: 'Gast', watching: null, budget: 40, refilled: Date.now() };
     this.clients.add(client);
     return client;
   }
@@ -45,9 +49,10 @@ export class Lobby {
     if (!msg || typeof msg !== 'object') return;
     if (msg.t === 'hello') {
       if (typeof msg.token !== 'string' || !/^[a-f0-9]{32}$/.test(msg.token)) return;
-      if (client.token && client.token !== msg.token) return;
-      client.token = msg.token;
-      client.name = cleanName(msg.name);
+      const token = client.user ? `user:${client.user.id}` : msg.token;
+      if (client.token && client.token !== token) return;
+      client.token = token;
+      client.name = client.user ? client.user.name : cleanName(msg.name);
       client.send({ t: 'welcome' });
       this.broadcastStats();
       return;
@@ -103,7 +108,7 @@ export class Lobby {
     const rival = this.seeks.get(tc);
     if (rival && rival.token !== client.token) {
       this.seeks.delete(tc);
-      const pair = [client, rival].map(({ token, name }) => ({ token, name }));
+      const pair = [client, rival].map(playerOf);
       if (randomInt(2)) pair.reverse();
       const game = this.addGame({ tc, white: pair[0], black: pair[1] });
       for (const c of [client, rival]) c.send({ t: 'matched', id: game.id });
@@ -121,7 +126,7 @@ export class Lobby {
     if (!this.validTc(client, tc) || this.full(client)) return;
     // Pro Person nur eine offene Einladung.
     for (const [id, g] of this.games) if (g.status === 'waiting' && g.colorOf(client.token)) this.games.delete(id);
-    const me = { token: client.token, name: client.name };
+    const me = playerOf(client);
     const white = color === 'w' || (color !== 'b' && randomInt(2) === 0);
     const game = this.addGame({ tc, [white ? 'white' : 'black']: me });
     client.send({ t: 'created', id: game.id });
@@ -132,7 +137,7 @@ export class Lobby {
     if (!game) return client.send({ t: 'error', code: 'missing', id });
     if (client.watching !== id) this.leave(client);
     client.watching = id;
-    game.join({ token: client.token, name: client.name });
+    game.join(playerOf(client));
     const color = game.colorOf(client.token);
     if (color) game.setConnected(color, true);
     this.publish(game);
@@ -161,6 +166,12 @@ export class Lobby {
   }
 
   publish(game) {
+    if (game.status === 'over' && !game.saved) {
+      game.saved = true;
+      if (game.reason !== 'aborted') {
+        try { this.onFinish(game); } catch (e) { console.error('Partie nicht gespeichert', e); }
+      }
+    }
     for (const c of this.clients) if (c.watching === game.id) c.send({ t: 'game', game: game.view(c.token) });
   }
 

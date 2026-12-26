@@ -22,6 +22,14 @@ class Net extends EventTarget {
       this.timer = setTimeout(() => this.connect(), Math.min(8000, 500 * 2 ** this.tries));
     };
   }
+  /** Neu verbinden, damit der Server An- oder Abmeldung bemerkt. */
+  restart() {
+    if (!this.ws) return;
+    this.ws.onclose = this.ws.onmessage = this.ws.onopen = null;
+    this.ws.close();
+    this.ws = null;
+    this.connect();
+  }
   hello() { this.ws.send(JSON.stringify({ t: 'hello', token: token(), name: store.get('name', '') })); }
   send(msg) { if (this.up && this.ws.readyState === 1) this.ws.send(JSON.stringify(msg)); }
   /** Meldet einen Zuhörer an und gibt die Abmeldung zurück. */

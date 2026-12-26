@@ -14,7 +14,7 @@ export default function home(root) {
   root.append(
     h('section', { class: 'hero band' },
       h('div', { class: 'pitch' }, h('h1', {}, 'Schach spielen und lernen'),
-        h('p', {}, 'Tritt online gegen andere an, übe gegen den Computer oder lerne das Spiel von Grund auf. Kostenlos und ohne Anmeldung.'),
+        h('p', {}, 'Tritt online gegen andere an, übe gegen den Computer oder lerne das Spiel von Grund auf. Kostenlos, auch ohne Konto.'),
         h('div', { class: 'row' }, h('a', { class: 'btn main', href: '#/online' }, 'Online spielen'), h('a', { class: 'btn ghost', href: '#/computer' }, store.get('computer', null)?.over === null ? 'Partie fortsetzen' : 'Gegen den Computer')),
         h('a', { class: 'plain', href: next ? `#/lektion/${next.key}` : '#/lernen' }, done.size && next ? `Weiterlernen: ${next.title}` : 'Neu beim Schach? Hier anfangen')),
       h('div', { class: 'daily' }, board.root, caption)),

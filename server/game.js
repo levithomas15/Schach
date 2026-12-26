@@ -147,7 +147,7 @@ export class Game {
 
   /** Öffentlicher Zustand. Enthält nie die geheimen Spieler-Token. */
   view(token, now = Date.now()) {
-    const side = (c) => this.players[c] && { name: this.players[c].name, online: !this.gone[c] };
+    const side = (c) => this.players[c] && { name: this.players[c].name, member: this.players[c].user != null, online: !this.gone[c] };
     return {
       id: this.id, tc: this.tc, status: this.status, result: this.result, reason: this.reason,
       moves: this.moves, players: { w: side('w'), b: side('b') }, you: this.colorOf(token),

@@ -183,3 +183,22 @@ footer{border-top:1px solid var(--line);color:var(--soft);font-size:15px;padding
   .table{padding:10px 8px 24px}.panel{padding:16px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* Konto */
+#account{margin-left:auto;display:grid;place-items:center;min-height:44px;padding:0 4px;font-weight:600;text-decoration:none;max-width:45vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#account:hover,#account[aria-current]{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
+form{display:flex;flex-direction:column;gap:10px}form button{align-self:flex-start;margin-top:6px}
+.error{color:var(--red);font-weight:500}.error:empty{display:none}
+.link{padding:0;color:var(--link);text-decoration:underline;align-self:flex-start}
+.card>.link{margin:0}
+.code{font:600 clamp(20px,6vw,32px) ui-monospace,monospace;background:var(--bg);padding:18px;border-radius:6px;text-align:center;user-select:all}
+.profile{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;margin-bottom:20px}
+.figures.wide{grid-template-columns:repeat(4,1fr)}.gap{margin:32px 0 14px}
+.settings{display:flex;flex-direction:column;gap:12px}
+.games{list-style:none;padding:0;display:grid;gap:6px}
+.games button{width:100%;display:flex;flex-wrap:wrap;justify-content:flex-start;gap:2px 14px;background:var(--panel);padding:10px 16px}
+.games button:hover{background:var(--line)}
+.games .piece{width:32px;height:32px;background:#b9c5ee;border-radius:4px}
+.games .end{margin-left:auto}.games .Verloren{color:var(--red)}.games .go{color:var(--link)}
+[hidden]{display:none!important}
+@media(max-width:600px){.games .go{display:none}.figures.wide{grid-template-columns:repeat(2,1fr)}}

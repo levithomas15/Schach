@@ -4,7 +4,7 @@ import { request } from 'node:http';
 import { WebSocket } from 'ws';
 import { start } from '../server/index.js';
 
-const app = await start(0);
+const app = await start(0, { db: ':memory:' });
 const base = `http://localhost:${app.port}`;
 test.after(() => { for (const c of app.wss.clients) c.terminate(); app.server.closeAllConnections(); app.server.close(); });
 

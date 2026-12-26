@@ -1,4 +1,5 @@
 import { net } from './net.js';
+import { account } from './account.js';
 import { GameTable } from './table.js';
 import { h, piece, clock, store, analyse } from './util.js';
 
@@ -15,7 +16,7 @@ export function lobby(root) {
   let seeking = false;
   const name = h('input', { id: 'name', maxlength: 20, autocomplete: 'nickname', placeholder: 'Gast', value: store.get('name', '') });
   name.addEventListener('change', () => { store.set('name', name.value.trim()); if (net.up) net.hello(); });
-  const saveName = () => { if (name.value.trim() !== store.get('name', '')) name.dispatchEvent(new Event('change')); };
+  const saveName = () => { if (!account.user && name.value.trim() !== store.get('name', '')) name.dispatchEvent(new Event('change')); };
   const status = h('p', { class: 'note', role: 'status' }, 'Verbinde …');
   const times = h('div', { class: 'tiles', role: 'group', 'aria-label': 'Bedenkzeit' }, ...TCS.map(([t, kind]) =>
     h('button', { 'data-tc': t, onclick: () => { tc = t; store.set('tc', t); if (seeking) net.send({ t: 'seek', tc }); draw(); } }, h('b', {}, t), h('span', {}, kind))));
@@ -43,7 +44,7 @@ export function lobby(root) {
     h('p', { class: 'lead' }, 'Minuten pro Person, dahinter der Bonus in Sekunden je Zug.'),
     times,
     h('div', { class: 'two' },
-      h('div', { class: 'card' }, h('h2', {}, 'Offene Gegnersuche'), h('label', { for: 'name' }, 'Dein Name'), name, seek, status),
+      h('div', { class: 'card' }, h('h2', {}, 'Offene Gegnersuche'), ...(account.user ? [h('p', {}, 'Du spielst als ', h('b', {}, account.user.name), '.')] : [h('label', { for: 'name' }, 'Dein Name'), name, h('p', { class: 'note' }, 'Mit einem ', h('a', { href: '#/konto/registrieren' }, 'Konto'), ' werden deine Partien gespeichert.')]), seek, status),
       h('div', { class: 'card' }, h('h2', {}, 'Mit Freunden'), h('p', {}, 'Erstelle einen Link und schicke ihn weiter. Wer ihn zuerst öffnet, spielt gegen dich.'), colors, invite))));
   const off = net.listen((m) => {
     if (m.t === 'seeking') seeking = true;
@@ -77,7 +78,7 @@ export function game(root, id) {
   function bar(el, c) {
     const p = g.players[c];
     const time = h('time', {}, '');
-    el.replaceChildren(piece(`${c}k`), h('b', {}, p.name, g.you === c ? h('span', { class: 'sub' }, ' (du)') : ''),
+    el.replaceChildren(piece(`${c}k`), h('b', {}, p.name, h('span', { class: 'sub' }, `${p.member || p.name === 'Gast' ? '' : ' (Gast)'}${g.you === c ? ' (du)' : ''}`)),
       !p.online && g.status === 'playing' ? h('span', { class: 'sub' }, 'getrennt') : '', time);
     el.dataset.color = c;
   }

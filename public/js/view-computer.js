@@ -1,4 +1,5 @@
 import { engine, LEVELS } from './engine.js';
+import { account } from './account.js';
 import { GameTable } from './table.js';
 import { h, piece, store, analyse, san, parseUci } from './util.js';
 
@@ -39,7 +40,7 @@ export default function computer(root) {
     const mine = table;
     const active = () => alive && table === mine;
     table.top.append(piece(`${g.you === 'w' ? 'b' : 'w'}k`), h('b', {}, `Computer, Stufe ${g.level + 1}`), h('span', { class: 'sub' }, LEVELS[g.level].name));
-    table.bottom.append(piece(`${g.you}k`), h('b', {}, store.get('name', '') || 'Du'));
+    table.bottom.append(piece(`${g.you}k`), h('b', {}, account.user?.name || store.get('name', '') || 'Du'));
     table.panel.append(status, table.list, table.nav, actions);
     root.replaceChildren(table.root);
 

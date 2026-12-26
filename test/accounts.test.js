@@ -1,0 +1,140 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { WebSocket } from 'ws';
+import { start } from '../server/index.js';
+import { merge } from '../public/js/progress.js';
+
+const app = await start(0, { db: ':memory:', limits: { register: 50, login: 200, name: 4, write: 100 } });
+const base = `http://localhost:${app.port}`;
+test.after(() => { for (const c of app.wss.clients) c.terminate(); app.server.closeAllConnections(); app.server.close(); });
+
+function browser() {
+  const b = { cookie: '', async call(path, body, headers = {}) {
+    const r = await fetch(`${base}/api/${path}`, { method: body ? 'POST' : 'GET', headers: { cookie: b.cookie, ...(body && { 'content-type': 'application/json' }), ...headers }, body: body && JSON.stringify(body) });
+    b.set = r.headers.get('set-cookie');
+    if (b.set) b.cookie = b.set.split(';')[0];
+    return { status: r.status, ...(await r.json()) };
+  } };
+  return b;
+}
+const PW = 'Turm-auf-e1!';
+const join = async (name) => { const b = browser(); Object.assign(b, await b.call('register', { name, password: PW })); return b; };
+
+test('registrieren, abmelden, anmelden', async () => {
+  const a = await join('Anna');
+  assert.equal(a.status, 200);
+  assert.match(a.code, /^([A-Z2-9]{4}-){3}[A-Z2-9]{4}$/);
+  assert.match(a.set, /HttpOnly; SameSite=Lax/);
+  assert.ok(!a.set.includes('Secure'));
+  assert.equal((await a.call('me')).user.name, 'Anna');
+  const old = a.cookie;
+  await a.call('logout', {});
+  a.cookie = old; // gestohlenes Cookie nützt nach dem Abmelden nichts
+  assert.equal((await a.call('me')).user, null);
+  assert.equal((await a.call('login', { name: 'anna', password: PW }, { 'x-forwarded-proto': 'https' })).user.name, 'Anna');
+  assert.match(a.set, /Secure/);
+  assert.equal((await browser().call('login', { name: 'Anna', password: 'falsch-falsch' })).status, 401);
+});
+test('lehnt schlechte Namen und Passwörter ab', async () => {
+  await join('Berta');
+  for (const [name, password, status] of [['BERTA', PW, 409], ['ab', PW, 400], ['<b>x</b>', PW, 400], [{}, PW, 400], ['Carl', 'kurz', 400], ['Carl', 'passwort1', 400], ['Carl', 'carl1234', 400], ['Carl', ['x'], 400], ['Carl', 'x'.repeat(201), 400]]) {
+    assert.equal((await browser().call('register', { name, password })).status, status, JSON.stringify([name, password]));
+  }
+});
+test('gleichzeitige Registrierung vergibt den Namen einmal', async () => {
+  const r = await Promise.all([1, 2, 3].map(() => join('Zwilling')));
+  assert.deepEqual(r.map((x) => x.status).sort(), [200, 409, 409]);
+});
+test('bremst Passwortraten', async () => {
+  await join('Dora');
+  const b = browser();
+  for (let i = 0; i < 4; i++) assert.equal((await b.call('login', { name: 'Dora', password: 'falsch-falsch' })).status, 401);
+  assert.equal((await b.call('login', { name: 'Dora', password: PW })).status, 429);
+});
+test('Wiederherstellungscode gilt einmal und beendet Sitzungen', async () => {
+  const a = await join('Emil');
+  const b = browser();
+  assert.equal((await b.call('reset', { name: 'Emil', code: 'AAAA-AAAA-AAAA-AAAA', password: 'neues-Passwort' })).status, 401);
+  const r = await b.call('reset', { name: 'emil', code: a.code.toLowerCase().replaceAll('-', ' '), password: 'neues-Geheimnis' });
+  assert.equal(r.status, 200);
+  assert.notEqual(r.code, a.code);
+  assert.equal((await a.call('me')).user, null);
+  assert.equal((await b.call('reset', { name: 'Emil', code: a.code, password: 'neues-Geheimnis' })).status, 401);
+  assert.equal((await browser().call('login', { name: 'Emil', password: 'neues-Geheimnis' })).status, 200);
+});
+test('Passwort ändern meldet andere Geräte ab', async () => {
+  const a = await join('Frida');
+  const b = browser();
+  await b.call('login', { name: 'Frida', password: PW });
+  assert.equal((await a.call('password', { old: 'nein-nein-nein', password: 'neues-Geheimnis' })).status, 403);
+  assert.equal((await a.call('password', { old: PW, password: 'neues-Geheimnis' })).status, 200);
+  assert.equal((await a.call('me')).user.name, 'Frida');
+  assert.equal((await b.call('me')).user, null);
+});
+test('Fortschritt: getrennt je Konto, Konflikt wird gemeldet', async () => {
+  const [a, b] = [await join('Gustav'), await join('Hanna')];
+  const user = a.user.id;
+  assert.equal((await a.call('progress', { user, rev: 0, data: { lessons: ['x'], boese: 1 } })).rev, 1);
+  const clash = await a.call('progress', { user, rev: 0, data: {} });
+  assert.deepEqual([clash.status, clash.rev, clash.data], [409, 1, { lessons: ['x'] }]);
+  assert.equal((await b.call('progress', { user, rev: 1, data: {} })).status, 401);
+  assert.deepEqual((await b.call('me')).data, {});
+  assert.equal((await browser().call('progress', { user, rev: 1, data: {} })).status, 401);
+  assert.equal((await a.call('progress', { user, rev: 1, data: { lessons: 'x'.repeat(300_000) } })).status, 413);
+});
+test('fremde Seiten dürfen nichts auslösen', async () => {
+  const a = await join('Ida');
+  assert.equal((await a.call('logout', {}, { origin: 'https://boese.example' })).status, 403);
+  assert.equal((await a.call('logout', {}, { 'sec-fetch-site': 'cross-site' })).status, 403);
+  assert.equal((await a.call('logout', {}, { 'content-type': 'text/plain' })).status, 415);
+  for (const p of ['constructor', '__proto__', '']) assert.equal((await a.call(p)).status, 404);
+});
+
+async function player(b, name) {
+  const ws = new WebSocket(`ws://localhost:${app.port}/ws`, { headers: b ? { cookie: b.cookie } : {} });
+  await new Promise((r) => { ws.on('open', r); });
+  let last;
+  ws.on('message', (d) => { last = JSON.parse(d).game ?? last; if (JSON.parse(d).t === 'created') ws.created = JSON.parse(d).id; });
+  const send = (m) => ws.send(JSON.stringify(m));
+  const until = async (f) => { for (let i = 0; i < 300; i++) { const v = f(last, ws); if (v) return v; await new Promise((r) => { setTimeout(r, 10); }); } throw new Error('Zeit abgelaufen'); };
+  send({ t: 'hello', token: (b ? 'a' : 'b').repeat(32), name });
+  return { send, until };
+}
+test('Online-Partie landet im Konto, Löschen anonymisiert', async () => {
+  const [a, b] = [await join('Jakob'), await join('Klara')];
+  const w = await player(a, 'Gefälscht');
+  w.send({ t: 'create', tc: '5+0', color: 'w' });
+  const id = await w.until((_, ws) => ws.created);
+  const s = await player(b, 'x');
+  w.send({ t: 'open', id });
+  await w.until((g) => g);
+  s.send({ t: 'open', id });
+  const g = await w.until((x) => x?.status === 'playing' && x);
+  assert.deepEqual([g.players.w.name, g.players.b.name, g.players.w.member], ['Jakob', 'Klara', true]);
+  for (const [i, m] of ['f2f3', 'e7e5', 'g2g4', 'd8h4'].entries()) { (i % 2 ? s : w).send({ t: 'move', id, m }); await w.until((x) => x.moves.length > i); }
+  const mine = await a.call('games');
+  assert.deepEqual(mine.stats, { total: 1, won: 0, drawn: 0, lost: 1 });
+  assert.equal((await b.call('games')).stats.won, 1);
+  assert.equal((await browser().call('games')).status, 401);
+  assert.equal((await a.call('delete', { password: 'nein-nein-nein' })).status, 403);
+  assert.equal((await a.call('delete', { password: PW })).status, 200);
+  assert.equal((await browser().call('login', { name: 'Jakob', password: PW })).status, 401);
+  assert.equal((await b.call('games')).list[0].w, 'Gelöschtes Konto');
+  await b.call('delete', { password: PW });
+  assert.equal(app.accounts.db.prepare('SELECT count(*) AS n FROM games').get().n, 0);
+});
+test('Gäste gelten nie als Mitglied', async () => {
+  const p = await player(null, 'Anna');
+  p.send({ t: 'create', tc: '5+0', color: 'w' });
+  p.send({ t: 'open', id: await p.until((_, ws) => ws.created) });
+  assert.equal((await p.until((g) => g)).players.w.member, false);
+});
+test('Zusammenführen verliert nichts', () => {
+  const a = { lessons: ['a'], sprint: 5, puzzles: { rating: 1200, tried: 30, recent: ['x'] }, review: { p: { box: 2, due: 9 } }, today: { day: 5, n: 3 } };
+  const b = { lessons: ['a', 'b'], sprint: 3, puzzles: { rating: 900, tried: 2, recent: ['y'] }, review: { p: { box: 0, due: 6 }, q: { box: 1, due: 7 } }, today: { day: 6, n: 1 } };
+  for (const m of [merge(a, b), merge(b, a)]) {
+    assert.deepEqual(m.lessons.sort(), ['a', 'b']);
+    assert.deepEqual([m.sprint, m.puzzles.rating, m.review.p.box, m.review.q.box, m.today.day], [5, 1200, 0, 1, 6]);
+  }
+  assert.deepEqual(merge({}, {}).lessons, []);
+});

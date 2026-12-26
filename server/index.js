@@ -5,6 +5,8 @@ import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Lobby } from './lobby.js';
+import { Accounts } from './accounts.js';
+import { createApi, sameOrigin, sessionToken } from './api.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const PUBLIC = join(ROOT, 'public');
@@ -51,13 +53,19 @@ async function serve(req, res) {
   createReadStream(file).on('error', () => res.destroy()).pipe(res);
 }
 
-export function start(port = process.env.PORT ?? 3000) {
-  const lobby = new Lobby();
-  const server = createServer((req, res) => { serve(req, res).catch(() => res.destroy()); });
+export function start(port = process.env.PORT ?? 3000, { db, limits } = {}) {
+  const accounts = new Accounts(db ?? join(process.env.DATA_DIR || join(ROOT, 'data'), 'schach.db'));
+  const api = createApi(accounts, { trustProxy: process.env.TRUST_PROXY === '1', limits });
+  const lobby = new Lobby({ onFinish: (g) => accounts.saveGame(g) });
+  const server = createServer((req, res) => {
+    if (req.url.startsWith('/api/')) { api.handle(req, res, HEADERS); return; }
+    serve(req, res).catch(() => res.destroy());
+  });
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2048 });
 
-  wss.on('connection', (ws) => {
-    const client = lobby.connect((msg) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg)); });
+  wss.on('connection', (ws, req) => {
+    const user = sameOrigin(req) ? accounts.session(sessionToken(req)) : null;
+    const client = lobby.connect((msg) => { if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg)); }, user);
     ws.alive = true;
     ws.on('pong', () => { ws.alive = true; });
     ws.on('message', (data) => lobby.receive(client, data.toString()));
@@ -67,6 +75,7 @@ export function start(port = process.env.PORT ?? 3000) {
 
   const timers = [
     setInterval(() => lobby.tick(), 250),
+    setInterval(() => api.sweep(), 10 * 60_000),
     setInterval(() => {
       for (const ws of wss.clients) {
         if (!ws.alive) { ws.terminate(); continue; }
@@ -75,10 +84,10 @@ export function start(port = process.env.PORT ?? 3000) {
       }
     }, 15_000),
   ];
-  server.on('close', () => timers.forEach(clearInterval));
+  server.on('close', () => { timers.forEach(clearInterval); accounts.close(); });
   return new Promise((ok, fail) => {
     server.on('error', fail);
-    server.listen(port, () => ok({ server, wss, lobby, port: server.address().port }));
+    server.listen(port, () => ok({ server, wss, lobby, accounts, port: server.address().port }));
   });
 }
 

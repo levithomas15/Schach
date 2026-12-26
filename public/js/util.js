@@ -31,11 +31,15 @@ export const clock = (ms) => {
 };
 
 const KEY = 'schach.';
+const watchers = [];
+export const watchStore = (fn) => watchers.push(fn);
 export const store = {
   get(k, fallback) {
     try { const v = localStorage.getItem(KEY + k); return v == null ? fallback : JSON.parse(v); } catch { return fallback; }
   },
-  set(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch { /* privater Modus */ } },
+  set(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch { /* privater Modus */ }
+    watchers.forEach((f) => f(k));
+  },
   del(k) { try { localStorage.removeItem(KEY + k); } catch { /* egal */ } },
 };
 export function token() {
